@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>迴歸模型評估指標互動式教學 (Regression Evaluation Metrics)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      background-color: #F7F4EF;
+      color: #2F2A26;
+    }
+    .dark body {
+      background-color: #1A1C1E;
+      color: #EDE9E3;
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CFC7BB; border-radius: 4px; }
+    .dark ::-webkit-scrollbar-thumb { background: #4A4D52; }
+    input[type="range"].terra-slider { accent-color: #D98A6C; }
+    input[type="range"].mist-slider { accent-color: #5E829B; }
+    #regCanvas {
+      cursor: crosshair;
+      touch-action: none;
+    }
+    #regCanvas.dragging {
+      cursor: grabbing;
+    }
+    .tok-kw { color: #e2a478; font-weight: 500; }
+    .tok-str { color: #8ec07c; }
+    .tok-com { color: #928374; font-style: italic; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col transition-colors duration-200">
+
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-30 bg-[#F7F4EF]/92 dark:bg-[#1A1C1E]/92 backdrop-blur border-b border-[#E5DFD5] dark:border-[#32363B]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-[#D98A6C] flex items-center justify-center text-white font-bold shadow-sm shrink-0 text-xs">
+          RM
+        </div>
+        <div class="truncate">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">迴歸模型評估指標互動式教學</h1>
+          <p class="text-[11px] text-[#8C8071] dark:text-[#A89F92] hidden sm:block">Regression Evaluation Metrics · 拖曳資料點 · 觀察誤差面積與離群值影響</p>
+        </div>
+      </div>
+
+      <button id="themeToggle" class="p-2 rounded-xl border border-[#E5DFD5] dark:border-[#3A3E44] bg-white dark:bg-[#25282C] hover:bg-[#EBF1F5] dark:hover:bg-[#32363B] transition-colors shrink-0" title="切換明亮/深色模式">
+        <svg class="w-5 h-5 hidden dark:block text-[#E5B887]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+        <svg class="w-5 h-5 block dark:hidden text-[#8C8071]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+      </button>
+    </div>
+
+    <!-- 六大指標切換標籤列 -->
+    <nav class="max-w-7xl mx-auto px-4 sm:px-6 flex gap-1.5 overflow-x-auto pb-3 pt-1" id="metricNav"></nav>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 w-full flex-1 space-y-6">
+
+    <!-- 區塊 1：核心互動模擬器 -->
+    <section class="bg-white dark:bg-[#23262A] rounded-2xl border border-[#E5DFD5] dark:border-[#32363B] shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#E5DFD5] dark:border-[#32363B] flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span class="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[#D98A6C]">
+            <span class="w-2 h-2 rounded-full bg-[#D98A6C]"></span>
+            互動式模擬器 · 散佈圖與誤差幾何視覺化
+          </span>
+          <h2 id="scenarioTitle" class="text-lg sm:text-xl font-bold mt-0.5">標準線性資料</h2>
+        </div>
+
+        <!-- 預設情境與操作按鈕 -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button data-preset="linear" class="preset-btn px-3 py-1.5 text-xs font-semibold rounded-xl transition-colors bg-[#D98A6C] text-white">標準線性資料</button>
+          <button data-preset="outlier" class="preset-btn px-3 py-1.5 text-xs font-semibold rounded-xl transition-colors bg-[#EBF1F5] dark:bg-[#2D353C] hover:bg-[#D9E4EC]">含單一離群值</button>
+          <button data-preset="perfect" class="preset-btn px-3 py-1.5 text-xs font-semibold rounded-xl transition-colors bg-[#EBF1F5] dark:bg-[#2D353C] hover:bg-[#D9E4EC]">完美擬合</button>
+          <button data-preset="uncorrelated" class="preset-btn px-3 py-1.5 text-xs font-semibold rounded-xl transition-colors bg-[#EBF1F5] dark:bg-[#2D353C] hover:bg-[#D9E4EC]">幾乎無關聯 (R²≈0)</button>
+          <span class="w-px h-5 bg-[#E5DFD5] dark:bg-[#3A3E44] mx-0.5 hidden sm:inline-block"></span>
+          <button id="btnAddOutlier" class="px-3 py-1.5 text-xs font-semibold rounded-xl border border-[#D98A6C]/60 text-[#C47354] dark:text-[#E6A287] hover:bg-[#FDF2EE] dark:hover:bg-[#3F2B23] transition-colors">＋ 加入離群值</button>
+          <button id="btnReset" class="px-3 py-1.5 text-xs font-semibold rounded-xl border border-[#E5DFD5] dark:border-[#3A3E44] hover:bg-[#F7F4EF] dark:hover:bg-[#32363B] transition-colors">重置資料</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-0">
+        <!-- 左側 Canvas 區 -->
+        <div class="lg:col-span-7 p-4 sm:p-5 bg-[#FAF8F5] dark:bg-[#1D2024] flex flex-col gap-3">
+          <div class="w-full aspect-[4/3] relative rounded-xl overflow-hidden border border-[#E5DFD5] dark:border-[#32363B] bg-white dark:bg-[#23262A] shadow-inner">
+            <canvas id="regCanvas" class="w-full h-full block"></canvas>
+            <div class="absolute bottom-2.5 left-3 bg-white/90 dark:bg-[#23262A]/90 backdrop-blur px-2.5 py-1 rounded-lg text-[11px] text-[#8C8071] dark:text-[#A89F92] border border-[#E5DFD5] dark:border-[#32363B] pointer-events-none">
+              左鍵空白新增 · 拖曳點移動 · 右鍵刪除點
+            </div>
+          </div>
+
+          <!-- 視覺化圖層開關列 -->
+          <div class="bg-white dark:bg-[#23262A] rounded-xl border border-[#E5DFD5] dark:border-[#32363B] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div class="flex flex-wrap items-center gap-4">
+              <label class="flex items-center gap-2 cursor-pointer select-none">
+                <input type="checkbox" id="toggleResiduals" checked class="w-4 h-4 accent-[#5E829B] rounded cursor-pointer">
+                <span>殘差線 <span class="text-[#8C8071] dark:text-[#A89F92]">(MAE)</span></span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer select-none">
+                <input type="checkbox" id="toggleSquares" class="w-4 h-4 accent-[#D98A6C] rounded cursor-pointer">
+                <span>誤差平方方塊 <span class="text-[#8C8071] dark:text-[#A89F92]">(MSE)</span></span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer select-none">
+                <input type="checkbox" id="toggleMean" class="w-4 h-4 accent-[#8C8071] rounded cursor-pointer">
+                <span>平均值基準線 ȳ <span class="text-[#8C8071] dark:text-[#A89F92]">(SST)</span></span>
+              </label>
+            </div>
+            <div class="font-mono text-[11px] text-[#8C8071] dark:text-[#A89F92]">
+              <span id="eqText">ŷ = --</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右側：控制滑桿 + 即時儀表板 -->
+        <div class="lg:col-span-5 p-5 border-t lg:border-t-0 lg:border-l border-[#E5DFD5] dark:border-[#32363B] flex flex-col justify-between gap-5">
+          <!-- 模型擬合控制 -->
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-[#8C8071] dark:text-[#A89F92]">模型擬合控制</h3>
+              <button id="btnAutoOLS" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#D98A6C] text-white hover:bg-[#C47354] transition-colors shadow-sm">
+                使用最佳 OLS 擬合
+              </button>
+            </div>
+
+            <div class="space-y-3">
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs font-medium">
+                  <span>斜率 (Slope, w)</span>
+                  <span id="slopeVal" class="font-mono font-bold text-[#D98A6C]">0.80</span>
+                </div>
+                <input type="range" id="slopeSlider" min="-2.0" max="2.0" step="0.02" value="0.8" class="terra-slider w-full h-1.5 bg-[#E5DFD5] dark:bg-[#3A3E44] rounded-lg appearance-none cursor-pointer">
+              </div>
+
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs font-medium">
+                  <span>截距 (Intercept, b)</span>
+                  <span id="interceptVal" class="font-mono font-bold text-[#D98A6C]">10.0</span>
+                </div>
+                <input type="range" id="interceptSlider" min="-20" max="100" step="0.5" value="10" class="terra-slider w-full h-1.5 bg-[#E5DFD5] dark:bg-[#3A3E44] rounded-lg appearance-none cursor-pointer">
+              </div>
+
+              <div class="space-y-1 pt-2 border-t border-[#E5DFD5] dark:border-[#32363B]">
+                <div class="flex justify-between text-xs font-medium">
+                  <span>特徵數量 k <span class="text-[#8C8071] font-normal">(測試 Adjusted R²)</span></span>
+                  <span id="kVal" class="font-mono font-bold text-[#4A6B82] dark:text-[#9FC0D6]">1</span>
+                </div>
+                <input type="range" id="kSlider" min="1" max="8" step="1" value="1" class="mist-slider w-full h-1.5 bg-[#E5DFD5] dark:bg-[#3A3E44] rounded-lg appearance-none cursor-pointer">
+                <p class="text-[10px] text-[#8C8071] dark:text-[#A89F92]">增加無效特徵數量 k 時，R² 不會變動，但 Adjusted R² 會受到懲罰而下降。</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 即時 6 大評估指標儀表板 -->
+          <div class="space-y-3 pt-4 border-t border-[#E5DFD5] dark:border-[#32363B]">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-[#8C8071] dark:text-[#A89F92]">即時評估指標儀表板</h3>
+
+            <div class="grid grid-cols-3 gap-2" id="metricCards">
+              <div data-card="mae" class="metric-card cursor-pointer rounded-xl p-2.5 border transition-all bg-[#F7F4EF] dark:bg-[#1A1C1E] border-[#E5DFD5] dark:border-[#32363B]">
+                <div class="text-[10px] font-semibold text-[#8C8071] dark:text-[#A89F92]">MAE</div>
+                <div id="valMAE" class="text-lg font-bold font-mono mt-0.5">--</div>
+              </div>
+              <div data-card="mse" class="metric-card cursor-pointer rounded-xl p-2.5 border transition-all bg-[#F7F4EF] dark:bg-[#1A1C1E] border-[#E5DFD5] dark:border-[#32363B]">
+                <div class="text-[10px] font-semibold text-[#8C8071] dark:text-[#A89F92]">MSE</div>
+                <div id="valMSE" class="text-lg font-bold font-mono mt-0.5">--</div>
+              </div>
+              <div data-card="rmse" class="metric-card cursor-pointer rounded-xl p-2.5 border transition-all bg-[#F7F4EF] dark:bg-[#1A1C1E] border-[#E5DFD5] dark:border-[#32363B]">
+                <div class="text-[10px] font-semibold text-[#8C8071] dark:text-[#A89F92]">RMSE</div>
+                <div id="valRMSE" class="text-lg font-bold font-mono mt-0.5">--</div>
+              </div>
+              <div data-card="r2" class="metric-card cursor-pointer rounded-xl p-2.5 border transition-all bg-[#F7F4EF] dark:bg-[#1A1C1E] border-[#E5DFD5] dark:border-[#32363B]">
+                <div class="text-[10px] font-semibold text-[#8C8071] dark:text-[#A89F92]">R²</div>
+                <div id="valR2" class="text-lg font-bold font-mono mt-0.5">--</div>
+              </div>
+              <div data-card="adjr2" class="metric-card cursor-pointer rounded-xl p-2.5 border transition-all bg-[#F7F4EF] dark:bg-[#1A1C1E] border-[#E5DFD5] dark:border-[#32363B]">
+                <div class="text-[10px] font-semibold text-[#8C8071] dark:text-[#A89F92]">Adjusted R²</div>
+                <div id="valAdjR2" class="text-lg font-bold font-mono mt-0.5">--</div>
+              </div>
+              <div data-card="mape" class="metric-card cursor-pointer rounded-xl p-2.5 border transition-all bg-[#F7F4EF] dark:bg-[#1A1C1E] border-[#E5DFD5] dark:border-[#32363B]">
+                <div class="text-[10px] font-semibold text-[#8C8071] dark:text-[#A89F92]">MAPE</div>
+                <div id="valMAPE" class="text-lg font-bold font-mono mt-0.5">--</div>
+              </div>
+            </div>
+
+            <!-- 核心統計拆解：SSE, SST, n -->
+            <div class="grid grid-cols-3 gap-2 pt-1">
+              <div class="bg-[#EBF1F5] dark:bg-[#2A3138] rounded-lg px-2.5 py-2 text-center">
+                <div class="text-[10px] text-[#5E7080] dark:text-[#9CB0C0]">SSE (殘差平方和)</div>
+                <div id="valSSE" class="text-xs sm:text-sm font-bold font-mono mt-0.5">--</div>
+              </div>
+              <div class="bg-[#EBF1F5] dark:bg-[#2A3138] rounded-lg px-2.5 py-2 text-center">
+                <div class="text-[10px] text-[#5E7080] dark:text-[#9CB0C0]">SST (總平方和)</div>
+                <div id="valSST" class="text-xs sm:text-sm font-bold font-mono mt-0.5">--</div>
+              </div>
+              <div class="bg-[#EBF1F5] dark:bg-[#2A3138] rounded-lg px-2.5 py-2 text-center">
+                <div class="text-[10px] text-[#5E7080] dark:text-[#9CB0C0]">樣本數 n</div>
+                <div id="valN" class="text-xs sm:text-sm font-bold font-mono mt-0.5">0</div>
+              </div>
+            </div>
+
+            <div id="mapeWarning" class="hidden text-[11px] leading-relaxed bg-[#FDF2EE] dark:bg-[#3F2B23] border border-[#EAD4C9] dark:border-[#4D382F] rounded-xl p-2.5 text-[#9C5236] dark:text-[#F0B49D]">
+              ⚠️ 偵測到有真實值 yᵢ 接近 0，MAPE 已跳過除以零的資料點（或數值可能極端放大）。
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 區塊 2：六大指標動態教學區 -->
+    <section class="bg-white dark:bg-[#23262A] rounded-2xl border border-[#E5DFD5] dark:border-[#32363B] shadow-sm p-5 sm:p-6">
+      <div class="mb-4">
+        <span class="text-xs font-semibold tracking-wider text-[#D98A6C]">指標詳解 · 核心原理與公式</span>
+        <h3 id="detailTitle" class="text-xl font-bold mt-0.5">MAE (平均絕對誤差)</h3>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+        <div class="md:col-span-7 space-y-4">
+          <div id="detailTheory" class="text-sm leading-relaxed space-y-3 opacity-90"></div>
+          <div class="pt-1">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-[#8C8071] dark:text-[#A89F92] mb-2">計算 / 運作步驟</h4>
+            <ol id="detailSteps" class="space-y-2 text-sm opacity-90"></ol>
+          </div>
+        </div>
+
+        <div class="md:col-span-5 space-y-4">
+          <div class="bg-[#23262A] dark:bg-[#16181B] text-[#F2EFE9] rounded-xl p-4 font-mono text-xs sm:text-sm leading-relaxed border border-[#3A3E44] shadow-inner">
+            <div class="text-[10px] uppercase tracking-wider text-[#A89F92] mb-1.5 font-sans">數學公式</div>
+            <div id="detailFormula" class="whitespace-pre-wrap"></div>
+          </div>
+
+          <div class="bg-[#EBF1F5] dark:bg-[#2A3138] border border-[#D9E4EC] dark:border-[#3A454E] rounded-xl p-4 text-sm leading-relaxed">
+            <div class="font-bold text-[#4B5D6B] dark:text-[#B5C8D6] mb-1">💡 生活化比喻</div>
+            <div id="detailAnalogy" class="opacity-90"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 區塊 3：優點與缺點並排對照卡片 -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div class="bg-white dark:bg-[#23262A] rounded-2xl border border-[#D9E4EC] dark:border-[#3A454E] shadow-sm p-5">
+        <div class="flex items-center gap-2 mb-3">
+          <div class="w-7 h-7 rounded-lg bg-[#EBF1F5] dark:bg-[#2D3A45] text-[#4A6B82] dark:text-[#9FC0D6] flex items-center justify-center font-bold">✓</div>
+          <h3 class="text-base font-bold">優點與適用場景</h3>
+        </div>
+        <ul id="prosList" class="space-y-2.5 text-sm opacity-90"></ul>
+      </div>
+
+      <div class="bg-white dark:bg-[#23262A] rounded-2xl border border-[#EAD4C9] dark:border-[#4D382F] shadow-sm p-5">
+        <div class="flex items-center gap-2 mb-3">
+          <div class="w-7 h-7 rounded-lg bg-[#FDF2EE] dark:bg-[#3F2B23] text-[#C47354] dark:text-[#E6A287] flex items-center justify-center font-bold">✕</div>
+          <h3 class="text-base font-bold">缺點與注意事項</h3>
+        </div>
+        <ul id="consList" class="space-y-2.5 text-sm opacity-90"></ul>
+      </div>
+    </section>
+
+    <!-- 區塊 4：Python 程式碼展示 -->
+    <section class="bg-white dark:bg-[#23262A] rounded-2xl border border-[#E5DFD5] dark:border-[#32363B] shadow-sm overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-[#E5DFD5] dark:border-[#32363B] flex items-center justify-between gap-3">
+        <div>
+          <span class="text-xs font-semibold tracking-wider text-[#D98A6C]">實戰程式碼</span>
+          <h3 class="text-base font-bold">Python (Scikit-learn &amp; NumPy) 範例</h3>
+        </div>
+        <button id="copyCodeBtn" class="px-3.5 py-1.5 rounded-xl bg-[#F7F4EF] dark:bg-[#1A1C1E] hover:bg-[#D98A6C] hover:text-white border border-[#E5DFD5] dark:border-[#3A3E44] text-xs font-semibold transition-all flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+          <span id="copyBtnText">一鍵複製</span>
+        </button>
+      </div>
+      <div class="bg-[#23262A] dark:bg-[#16181B] text-[#EDE9E3] p-5 overflow-x-auto text-xs sm:text-sm font-mono leading-relaxed">
+        <pre><code id="codeBlock"></code></pre>
+      </div>
+    </section>
+
+    <!-- 區塊 5：綜合比較表 -->
+    <section class="bg-white dark:bg-[#23262A] rounded-2xl border border-[#E5DFD5] dark:border-[#32363B] shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#E5DFD5] dark:border-[#32363B]">
+        <span class="text-xs font-semibold tracking-wider text-[#D98A6C]">總覽比較</span>
+        <h3 class="text-lg font-bold mt-0.5">六大迴歸評估指標綜合比較表</h3>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-[#EBF1F5] dark:bg-[#2A3138] text-[#4B5D6B] dark:text-[#C5D5E2] text-xs uppercase">
+            <tr>
+              <th class="px-5 py-3 font-semibold">指標名稱</th>
+              <th class="px-4 py-3 font-semibold">單位</th>
+              <th class="px-4 py-3 font-semibold">對離群值敏感度</th>
+              <th class="px-4 py-3 font-semibold">數值範圍</th>
+              <th class="px-4 py-3 font-semibold">最佳值方向</th>
+              <th class="px-4 py-3 font-semibold">典型適用情境</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[#E5DFD5] dark:divide-[#32363B]">
+            <tr class="hover:bg-[#FAF8F5] dark:hover:bg-[#2A2D32]">
+              <td class="px-5 py-3 font-semibold text-[#D98A6C]">MAE</td>
+              <td class="px-4 py-3">與 y 相同</td>
+              <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-[#EBF1F5] dark:bg-[#2D3A45] text-[#4A6B82] dark:text-[#9FC0D6] text-xs font-semibold">低（較穩健）</span></td>
+              <td class="px-4 py-3 font-mono">[0, +∞)</td>
+              <td class="px-4 py-3">越小越好 (0)</td>
+              <td class="px-4 py-3">有離群值、想了解平均絕對偏差</td>
+            </tr>
+            <tr class="hover:bg-[#FAF8F5] dark:hover:bg-[#2A2D32]">
+              <td class="px-5 py-3 font-semibold text-[#D98A6C]">MSE</td>
+              <td class="px-4 py-3">y 的平方</td>
+              <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-[#FDF2EE] dark:bg-[#3F2B23] text-[#C47354] dark:text-[#E6A287] text-xs font-semibold">極高（平方放大）</span></td>
+              <td class="px-4 py-3 font-mono">[0, +∞)</td>
+              <td class="px-4 py-3">越小越好 (0)</td>
+              <td class="px-4 py-3">模型訓練損失函數、嚴懲大誤差</td>
+            </tr>
+            <tr class="hover:bg-[#FAF8F5] dark:hover:bg-[#2A2D32]">
+              <td class="px-5 py-3 font-semibold text-[#D98A6C]">RMSE</td>
+              <td class="px-4 py-3">與 y 相同</td>
+              <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-[#FDF2EE] dark:bg-[#3F2B23] text-[#C47354] dark:text-[#E6A287] text-xs font-semibold">高</span></td>
+              <td class="px-4 py-3 font-mono">[0, +∞)</td>
+              <td class="px-4 py-3">越小越好 (0)</td>
+              <td class="px-4 py-3">重視大誤差且需與原始單位對齊</td>
+            </tr>
+            <tr class="hover:bg-[#FAF8F5] dark:hover:bg-[#2A2D32]">
+              <td class="px-5 py-3 font-semibold text-[#D98A6C]">R²</td>
+              <td class="px-4 py-3">無單位（比例）</td>
+              <td class="px-4 py-3">高</td>
+              <td class="px-4 py-3 font-mono">(-∞, 1]</td>
+              <td class="px-4 py-3">越接近 1 越好</td>
+              <td class="px-4 py-3">解釋模型對資料變異的覆蓋程度</td>
+            </tr>
+            <tr class="hover:bg-[#FAF8F5] dark:hover:bg-[#2A2D32]">
+              <td class="px-5 py-3 font-semibold text-[#D98A6C]">Adjusted R²</td>
+              <td class="px-4 py-3">無單位（比例）</td>
+              <td class="px-4 py-3">高</td>
+              <td class="px-4 py-3 font-mono">(-∞, 1]</td>
+              <td class="px-4 py-3">越接近 1 越好</td>
+              <td class="px-4 py-3">多元迴歸比較不同特徵數量的模型</td>
+            </tr>
+            <tr class="hover:bg-[#FAF8F5] dark:hover:bg-[#2A2D32]">
+              <td class="px-5 py-3 font-semibold text-[#D98A6C]">MAPE</td>
+              <td class="px-4 py-3">百分比 (%)</td>
+              <td class="px-4 py-3">中（但對 y≈0 極敏感）</td>
+              <td class="px-4 py-3 font-mono">[0%, +∞)</td>
+              <td class="px-4 py-3">越小越好 (0%)</td>
+              <td class="px-4 py-3">銷售量、營收等 y 皆遠大於 0 的商業報告</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 區塊 6：互動式隨堂小測驗 -->
+    <section class="bg-white dark:bg-[#23262A] rounded-2xl border border-[#E5DFD5] dark:border-[#32363B] shadow-sm p-5 sm:p-6">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span class="text-xs font-semibold tracking-wider text-[#D98A6C]">學習驗收</span>
+          <h3 class="text-lg font-bold mt-0.5">互動式隨堂小測驗（3 題）</h3>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="quizScore" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-[#EBF1F5] dark:bg-[#2A3138] text-[#4B5D6B] dark:text-[#C5D5E2]">
+            已答對 0 / 3 題
+          </span>
+          <button id="btnResetQuiz" class="px-3 py-1.5 rounded-full text-xs font-semibold border border-[#E5DFD5] dark:border-[#3A3E44] hover:bg-[#F7F4EF] dark:hover:bg-[#32363B] transition-colors">
+            重做測驗
+          </button>
+        </div>
+      </div>
+
+      <div id="quizContainer" class="space-y-4"></div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-[#E5DFD5] dark:border-[#32363B] py-5 text-center text-xs text-[#8C8071] dark:text-[#A89F92]">
+    迴歸模型評估指標互動式教學 · 純前端即時運算示範 (HTML5 Canvas + Vanilla JS)
+  </footer>
+
+  <script>
+    // ==========================================
+    // 1. 六大迴歸評估指標教學內容
+    // ==========================================
+    const METRICS = {
+      mae: {
+        id: 'mae',
+        short: 'MAE',
+        title: 'MAE (平均絕對誤差 / Mean Absolute Error)',
+        theory: `
+          <p><strong>MAE</strong> 計算所有預測值 <code>ŷᵢ</code> 與真實值 <code>yᵢ</code> 之間「絕對差值」的平均。它對每一筆誤差都給予<strong>相同的線性權重</strong>，不會因為某個點特別離譜就把整體指標拉爆。</p>
+          <p>它的單位與目標變數 <code>y</code> 完全一致，非常適合向業務端說明「平均而言，我們預測會偏離真實值多少」。</p>
+        `,
+        formula: `MAE = (1 / n) · ∑ | yᵢ - ŷᵢ |\n\n(單位與真實值 y 相同)`,
+        analogy: '就像你評估「外送平台準時度」：如果 10 單裡有 9 單只差 2 分鐘，1 單因塞車差了 20 分鐘，MAE 告訴你平均每單誤差約 3.8 分鐘，不會被單一次塞車過度扭曲。',
+        steps: [
+          '計算每個樣本的殘差：eᵢ = yᵢ - ŷᵢ。',
+          '對每個殘差取絕對值 |eᵢ|，避免正負誤差互相抵銷。',
+          '將所有絕對誤差加總後除以樣本數 n。'
+        ],
+        pros: [
+          '直覺易懂，單位與目標變數 y 相同，方便商業溝通。',
+          '對<strong>離群值 (Outliers) 較不敏感</strong>，表現穩健。'
+        ],
+        cons: [
+          '在誤差等於 0 的地方不可微分，部分最佳化演算法求解較不便。',
+          '無法有效突顯並懲罰少數特別嚴重的預測失誤。'
+        ],
+        code: `from sklearn.metrics import mean_absolute_error
+
+y_true = [30, 45, 50, 60, 100]  # 最後一筆為離群值
+y_pred = [32, 43, 52, 58, 70]
+
+mae = mean_absolute_error(y_true, y_pred)
+print(f"MAE: {mae:.2f}")`
+      },
+      mse: {
+        id: 'mse',
+        short: 'MSE',
+        title: 'MSE (均方誤差 / Mean Squared Error)',
+        theory: `
+          <p><strong>MSE</strong> 是迴歸模型最經典的損失函數，將每個殘差先<strong>平方</strong>再取平均。由於平方的關係，誤差越大，受到的懲罰就呈二次方暴增。</p>
+          <p>試著點擊上方畫布中的「誤差平方方塊」開關並加入離群值，你就能親眼看見那塊巨大的橘色正方形如何主導整個 MSE！</p>
+        `,
+        formula: `MSE = (1 / n) · ∑ ( yᵢ - ŷᵢ )²\n    = SSE / n\n\n(單位是 y 的平方)`,
+        analogy: '就像射箭計分但採用「偏離距離平方扣分」：偏離 2 公分扣 4 分，但一旦偏離 10 公分就會直接扣 100 分！強迫選手絕對不能放槍。',
+        steps: [
+          '計算每個樣本的殘差：eᵢ = yᵢ - ŷᵢ。',
+          '將每個殘差平方：eᵢ²，得到平方誤差（對應畫布上的方塊面積）。',
+          '將所有平方誤差加總得到 SSE，再除以樣本數 n。'
+        ],
+        pros: [
+          '數學性質優良，處處連續可微分，非常適合作為梯度下降的損失函數。',
+          '能嚴厲懲罰大誤差，適合不允許出現極端偏差的應用場景。'
+        ],
+        cons: [
+          '單位是原始目標的<strong>平方</strong>，較難以直接用人類語言解讀。',
+          '對<strong>離群值極度敏感</strong>，單一異常點就可能讓指標飆高。'
+        ],
+        code: `from sklearn.metrics import mean_squared_error
+
+y_true = [30, 45, 50, 60, 100]
+y_pred = [32, 43, 52, 58, 70]
+
+mse = mean_squared_error(y_true, y_pred)
+print(f"MSE: {mse:.2f}")`
+      },
+      rmse: {
+        id: 'rmse',
+        short: 'RMSE',
+        title: 'RMSE (均方根誤差 / Root Mean Squared Error)',
+        theory: `
+          <p><strong>RMSE</strong> 就是將 MSE <strong>開根號</strong>，讓指標的單位重新回到與原始目標變數 <code>y</code> 相同，同時保留了「對大誤差敏感」的特性。</p>
+          <p>數學上 <code>RMSE ≥ MAE</code> 永遠成立；當兩者差距越大，代表資料中存在越多極端的大誤差（或離群值）。</p>
+        `,
+        formula: `RMSE = √MSE = √[ (1 / n) · ∑ ( yᵢ - ŷᵢ )² ]\n\n(單位與真實值 y 相同)`,
+        analogy: '就像「預測房價」：MSE 算出來的單位是「萬元²」讓人一頭霧水，開根號變回 RMSE 後，就能清楚知道誤差約為「±15 萬元」，而且特別會對那幾間估價差太多的豪宅發出警訊。',
+        steps: [
+          '先計算出均方誤差 MSE = SSE / n。',
+          '對 MSE 開平方根得到 RMSE。',
+          '可同時對比 MAE：若 RMSE 遠大於 MAE，代表存在少數極大誤差點。'
+        ],
+        pros: [
+          '<strong>單位與 y 相同</strong>，比 MSE 更直覺易讀。',
+          '保留對大誤差的高度懲罰能力，在工程與競賽中最常使用。'
+        ],
+        cons: [
+          '依然對<strong>離群值高度敏感</strong>。',
+          '不同量級的資料集之間無法直接比較 RMSE 數值高低。'
+        ],
+        code: `import numpy as np
+from sklearn.metrics import mean_squared_error
+
+y_true = [30, 45, 50, 60, 100]
+y_pred = [32, 43, 52, 58, 70]
+
+rmse = np.sqrt(mean_squared_error(y_true, y_pred))
+print(f"RMSE: {rmse:.2f}")`
+      },
+      r2: {
+        id: 'r2',
+        short: 'R²',
+        title: 'R² (決定係數 / Coefficient of Determination)',
+        theory: `
+          <p><strong>R²</strong> 衡量的是「你的模型相較於什麼都不做、永遠只猜平均值 <code>ȳ</code> 的基準模型，<strong>減少了多少比例的變異（誤差）</strong>」。</p>
+          <p>你可以勾選畫布下方的「平均值基準線 ȳ」來直觀感受 SST。如果模型預測得比直接猜平均值還差，R² 甚至會變成<strong>負數</strong>！</p>
+        `,
+        formula: `R² = 1 - ( SSE / SST )\n\nSSE = ∑ ( yᵢ - ŷᵢ )²   (模型殘差平方和)\nSST = ∑ ( yᵢ - ȳ )²    (資料總變異平方和)`,
+        analogy: '就像「預測班上考試分數」：如果不看讀書時間直接猜全班平均分，總誤差是 SST；加入你的模型後誤差降到 SSE。R² = 0.85 代表你的模型成功解釋了 85% 的分數差異！',
+        steps: [
+          '計算真實值的平均值 ȳ。',
+          '計算總平方和 SST = ∑(yᵢ - ȳ)²（基準誤差）。',
+          '計算殘差平方和 SSE = ∑(yᵢ - ŷᵢ)²（模型誤差）。',
+          '代入 R² = 1 - (SSE / SST)。'
+        ],
+        pros: [
+          '<strong>無單位比例指標</strong>（最佳為 1），非常容易跨資料集與向主管說明。',
+          '直觀反映模型對資料變異的解釋能力。'
+        ],
+        cons: [
+          '<strong>盲目增加無用特徵</strong>時，R² 只會增加或持平，永遠不會下降。',
+          '無法區分誤差的方向，也不代表模型一定符合因果關係。'
+        ],
+        code: `from sklearn.metrics import r2_score
+
+y_true = [30, 45, 50, 60, 75]
+y_pred = [32, 43, 52, 58, 73]
+
+r2 = r2_score(y_true, y_pred)
+print(f"R² Score: {r2:.4f}")`
+      },
+      adjr2: {
+        id: 'adjr2',
+        short: 'Adjusted R²',
+        title: 'Adjusted R² (調整後決定係數)',
+        theory: `
+          <p>為了解決「R² 只要多塞特徵就會變高」的缺陷，<strong>Adjusted R²</strong> 在公式中加入了<strong>樣本數 n 與特徵數量 k 的自由度懲罰</strong>。</p>
+          <p>你可以拖曳上方的「特徵數量 k」滑桿：你會看到即使擬合線與資料完全沒變，R² 保持不變，但 Adjusted R² 會因為無效特徵增加而明顯下降！</p>
+        `,
+        formula: `Adjusted R² = 1 - (1 - R²) · [ (n - 1) / (n - k - 1) ]\n\nn = 樣本數,  k = 特徵數量\n(需滿足 n - k - 1 > 0)`,
+        analogy: '就像「團隊績效評比」：雖然多找幾個人進來總業績 (R²) 可能稍微變高，但 Adjusted R² 看的是「扣掉多餘人頭成本後」，每個人是否真的帶來貢獻。',
+        steps: [
+          '先計算一般決定係數 R²。',
+          '取得樣本數 n 與模型使用的特徵數量 k。',
+          '套用自由度修正係數 (n - 1) / (n - k - 1) 計算懲罰後的 R²。'
+        ],
+        pros: [
+          '只有當新特徵<strong>真正顯著改善模型</strong>時，Adjusted R² 才會上升。',
+          '非常適合在多元線性迴歸中進行特徵選擇與模型比較。'
+        ],
+        cons: [
+          '當樣本數過小（n ≤ k + 1）時，分母為 0 或負數，無法正常計算。',
+          '對非技術人員的解釋門檻略高於一般 R²。'
+        ],
+        code: `from sklearn.metrics import r2_score
+
+y_true = [30, 45, 50, 60, 75, 80, 92, 105]
+y_pred = [32, 44, 51, 58, 74, 82, 90, 103]
+
+n = len(y_true)
+k = 3  # 特徵數量
+r2 = r2_score(y_true, y_pred)
+adj_r2 = 1 - (1 - r2) * (n - 1) / (n - k - 1)
+print(f"R² = {r2:.4f}, Adjusted R² = {adj_r2:.4f}")`
+      },
+      mape: {
+        id: 'mape',
+        short: 'MAPE',
+        title: 'MAPE (平均絕對百分比誤差)',
+        theory: `
+          <p><strong>MAPE</strong> 將每一筆誤差除以真實值 <code>yᵢ</code>，換算成<strong>相對百分比 (%)</strong> 後再取平均。因此它沒有單位限制，非常受到商業預測（如銷售額、客流量）的喜愛。</p>
+          <p>但 MAPE 有一個致命風險：當<strong>真實值 <code>yᵢ</code> 等於或非常接近 0</strong> 時，分母會趨近於 0，導致百分比誤差無限放大或發生除以零錯誤！</p>
+        `,
+        formula: `MAPE = (100% / n) · ∑ | (yᵢ - ŷᵢ) / yᵢ |\n\n(注意：當 yᵢ = 0 時無法定義)`,
+        analogy: '就像你說「今天預測氣溫誤差了 10%」或「營收預測誤差 5%」：老闆不需要知道你的總營收是幾百萬還是幾千萬，聽百分比就能立刻判斷準不準！',
+        steps: [
+          '對每個非零真實值 yᵢ，計算相對誤差 |(yᵢ - ŷᵢ) / yᵢ|。',
+          '將所有相對誤差取平均並乘以 100%。',
+          '注意在資料前處理階段必須檢查是否有 yᵢ ≈ 0 的樣本。'
+        ],
+        pros: [
+          '以<strong>百分比</strong>呈現，無單位限制，跨商品或跨部門比較極為直觀。',
+          '非常適合商業簡報與財務營收預測。'
+        ],
+        cons: [
+          '真實值 <strong>yᵢ 接近 0 時會爆炸或除以零</strong>。',
+          '對「低估」與「高估」的懲罰不對稱。'
+        ],
+        code: `import numpy as np
+
+y_true = np.array([100, 200, 150, 300])
+y_pred = np.array([110, 190, 145, 315])
+
+# 安全計算：排除 y_true == 0 的資料點
+mask = y_true != 0
+mape = np.mean(np.abs((y_true[mask] - y_pred[mask]) / y_true[mask])) * 100
+print(f"MAPE: {mape:.2f}%")`
+      }
+    };
+
+    const QUIZ = [
+      {
+        q: '1. 如果資料集中存在少數極端的離群值 (Outliers)，但我們希望評估指標不要被這些極端點過度拉爆、反映一般情況的誤差，應該優先看哪個指標？',
+        options: ['MAE (平均絕對誤差)', 'MSE (均方誤差)', 'RMSE (均方根誤差)'],
+        answer: 0,
+        explain: 'MAE 使用絕對值計算，對所有誤差給予線性權重；而 MSE 與 RMSE 會對誤差平方，將離群值的影響大幅放大。'
+      },
+      {
+        q: '2. 當我們在線性迴歸中不斷加入「與目標 y 毫無關係的隨機雜訊特徵」時，R² 與 Adjusted R² 分別會有什麼變化？',
+        options: ['兩者都會下降', 'R² 不會下降（甚至略升），但 Adjusted R² 會下降', '兩者都不會改變'],
+        answer: 1,
+        explain: '一般 R² 沒有懲罰項，多加特徵只會讓訓練誤差不變或變小；而 Adjusted R² 會懲罰無效的自由度消耗，因此會下降。'
+      },
+      {
+        q: '3. 在計算哪一個迴歸評估指標時，若真實值 yᵢ 等於 0 或非常接近 0，會發生除以零或數值無限暴增的風險？',
+        options: ['RMSE', 'R²', 'MAPE'],
+        answer: 2,
+        explain: 'MAPE 的公式分母為 |yᵢ|，一旦真實值為 0 就會除以零，接近 0 也會使百分比誤差爆炸。'
+      }
+    ];
+
+    // ==========================================
+    // 2. 狀態管理與座標轉換 (x: 0..100, y: 0..100)
+    // ==========================================
+    let currentMetric = 'mae';
+    let currentPreset = 'linear';
+    let points = []; // [{x: 0..100, y: 0..100}]
+    let slope = 0.8;
+    let intercept = 10;
+    let kFeatures = 1;
+    let showResiduals = true;
+    let showSquares = false;
+    let showMean = false;
+    let dragIdx = -1;
+
+    const canvas = document.getElementById('regCanvas');
+    const ctx = canvas.getContext('2d');
+    const PAD = 38;
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      render();
+    }
+
+    function dataToScreen(x, y) {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      return {
+        sx: PAD + (x / 100) * (w - PAD * 1.5),
+        sy: (h - PAD) - (y / 100) * (h - PAD * 1.5)
+      };
+    }
+
+    function screenToData(sx, sy) {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      return {
+        x: ((sx - PAD) / (w - PAD * 1.5)) * 100,
+        y: ((h - PAD - sy) / (h - PAD * 1.5)) * 100
+      };
+    }
+
+    const clamp = (v, lo = 2, hi = 98) => Math.max(lo, Math.min(hi, v));
+
+    // ==========================================
+    // 3. 預設情境與 OLS 最佳擬合
+    // ==========================================
+    function loadPreset(type) {
+      currentPreset = type;
+      points = [];
+      const titles = {
+        linear: '標準線性資料',
+        outlier: '含單一離群值（觀察 MSE / RMSE 暴增）',
+        perfect: '完美擬合 (R² = 1.0)',
+        uncorrelated: '幾乎無關聯 (R² ≈ 0)'
+      };
+      document.getElementById('scenarioTitle').textContent = titles[type] || '自訂資料';
+
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        const active = btn.dataset.preset === type;
+        btn.className = `preset-btn px-3 py-1.5 text-xs font-semibold rounded-xl transition-colors ${
+          active ? 'bg-[#D98A6C] text-white' : 'bg-[#EBF1F5] dark:bg-[#2D353C] hover:bg-[#D9E4EC]'
+        }`;
+      });
+
+      if (type === 'linear') {
+        points = [
+          {x:10,y:22},{x:18,y:25},{x:25,y:36},{x:33,y:38},{x:41,y:48},
+          {x:49,y:49},{x:57,y:58},{x:64,y:60},{x:73,y:72},{x:81,y:75},{x:89,y:86}
+        ];
+      } else if (type === 'outlier') {
+        points = [
+          {x:10,y:22},{x:20,y:29},{x:30,y:36},{x:40,y:43},{x:50,y:50},
+          {x:60,y:57},{x:70,y:64},{x:80,y:71},{x:90,y:78},{x:82,y:16}
+        ];
+      } else if (type === 'perfect') {
+        for (let i = 0; i < 9; i++) {
+          const x = 10 + i * 10;
+          points.push({ x, y: 12 + 0.8 * x });
+        }
+      } else if (type === 'uncorrelated') {
+        points = [
+          {x:12,y:78},{x:20,y:24},{x:29,y:52},{x:37,y:84},{x:46,y:18},
+          {x:54,y:68},{x:63,y:22},{x:71,y:81},{x:80,y:35},{x:88,y:62}
+        ];
+      }
+      fitOLS();
+    }
+
+    function fitOLS() {
+      const n = points.length;
+      if (n < 2) return;
+      const mx = points.reduce((a, p) => a + p.x, 0) / n;
+      const my = points.reduce((a, p) => a + p.y, 0) / n;
+      let num = 0, den = 0;
+      for (const p of points) {
+        num += (p.x - mx) * (p.y - my);
+        den += (p.x - mx) * (p.x - mx);
+      }
+      slope = den > 1e-8 ? num / den : 0;
+      intercept = my - slope * mx;
+      syncSliders();
+      updateMetricsAndRender();
+    }
+
+    function syncSliders() {
+      slope = Math.max(-2, Math.min(2, slope));
+      intercept = Math.max(-20, Math.min(100, intercept));
+      document.getElementById('slopeSlider').value = slope.toFixed(2);
+      document.getElementById('slopeVal').textContent = slope.toFixed(2);
+      document.getElementById('interceptSlider').value = intercept.toFixed(1);
+      document.getElementById('interceptVal').textContent = intercept.toFixed(1);
+    }
+
+    // ==========================================
+    // 4. 計算六大指標與安全防呆
+    // ==========================================
+    function updateMetricsAndRender() {
+      const n = points.length;
+      document.getElementById('valN').textContent = n;
+      document.getElementById('eqText').textContent = `ŷ = ${slope.toFixed(2)}x ${intercept >= 0 ? '+' : '-'} ${Math.abs(intercept).toFixed(1)}`;
+
+      const mapeWarn = document.getElementById('mapeWarning');
+      mapeWarn.classList.add('hidden');
+
+      if (n === 0) {
+        ['valMAE','valMSE','valRMSE','valR2','valAdjR2','valMAPE','valSSE','valSST'].forEach(id => {
+          document.getElementById(id).textContent = '--';
+        });
+        render();
+        return;
+      }
+
+      const yMean = points.reduce((a, p) => a + p.y, 0) / n;
+      let absErrSum = 0, sse = 0, sst = 0;
+      let mapeSum = 0, mapeCount = 0, skippedZero = false;
+
+      for (const p of points) {
+        const yHat = slope * p.x + intercept;
+        const err = p.y - yHat;
+        absErrSum += Math.abs(err);
+        sse += err * err;
+        sst += Math.pow(p.y - yMean, 2);
+
+        if (Math.abs(p.y) < 1e-3) {
+          skippedZero = true;
+        } else {
+          mapeSum += Math.abs(err / p.y);
+          mapeCount++;
+        }
+      }
+
+      const mae = absErrSum / n;
+      const mse = sse / n;
+      const rmse = Math.sqrt(mse);
+      const r2 = sst > 1e-8 ? (1 - sse / sst) : (sse < 1e-8 ? 1 : 0);
+
+      // Adjusted R² 安全處理: n - k - 1 <= 0
+      const denom = n - kFeatures - 1;
+      const adjR2Text = denom > 0 ? (1 - (1 - r2) * (n - 1) / denom).toFixed(3) : 'N/A';
+
+      // MAPE 安全處理: 避免除以零
+      let mapeText = 'N/A';
+      if (mapeCount > 0) {
+        mapeText = `${((mapeSum / mapeCount) * 100).toFixed(1)}%`;
+      }
+      if (skippedZero) mapeWarn.classList.remove('hidden');
+
+      document.getElementById('valMAE').textContent = mae.toFixed(2);
+      document.getElementById('valMSE').textContent = mse.toFixed(1);
+      document.getElementById('valRMSE').textContent = rmse.toFixed(2);
+      document.getElementById('valR2').textContent = r2.toFixed(3);
+      document.getElementById('valAdjR2').textContent = adjR2Text;
+      document.getElementById('valMAPE').textContent = mapeText;
+      document.getElementById('valSSE').textContent = sse.toFixed(0);
+      document.getElementById('valSST').textContent = sst.toFixed(0);
+
+      render();
+    }
+
+    // ==========================================
+    // 5. Canvas 繪製
+    // ==========================================
+    function render() {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      if (w === 0 || h === 0) return;
+      const isDark = document.documentElement.classList.contains('dark');
+      ctx.clearRect(0, 0, w, h);
+
+      // 背景格線
+      ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(140,128,113,0.12)';
+      ctx.lineWidth = 1;
+      for (let g = 0; g <= 100; g += 20) {
+        const px = dataToScreen(g, 0), py = dataToScreen(g, 100);
+        ctx.beginPath(); ctx.moveTo(px.sx, px.sy); ctx.lineTo(py.sx, py.sy); ctx.stroke();
+        const qx = dataToScreen(0, g), qy = dataToScreen(100, g);
+        ctx.beginPath(); ctx.moveTo(qx.sx, qx.sy); ctx.lineTo(qy.sx, qy.sy); ctx.stroke();
+      }
+
+      // 座標軸刻度
+      ctx.fillStyle = isDark ? '#A89F92' : '#8C8071';
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      for (let g = 0; g <= 100; g += 20) {
+        const s = dataToScreen(g, 0);
+        ctx.fillText(g, s.sx, h - 18);
+      }
+      ctx.textAlign = 'right';
+      for (let g = 0; g <= 100; g += 20) {
+        const s = dataToScreen(0, g);
+        ctx.fillText(g, PAD - 8, s.sy + 3);
+      }
+
+      // 平均值基準線 ȳ (SST)
+      if (showMean && points.length > 0) {
+        const yMean = points.reduce((a, p) => a + p.y, 0) / points.length;
+        const m1 = dataToScreen(0, yMean);
+        const m2 = dataToScreen(100, yMean);
+        ctx.beginPath();
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = isDark ? '#A89F92' : '#8C8071';
+        ctx.lineWidth = 2;
+        ctx.moveTo(m1.sx, m1.sy);
+        ctx.lineTo(m2.sx, m2.sy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = isDark ? '#C5BDB1' : '#8C8071';
+        ctx.textAlign = 'left';
+        ctx.fillText(`ȳ = ${yMean.toFixed(1)}`, m1.sx + 6, m1.sy - 6);
+      }
+
+      // 誤差平方方塊 (MSE)
+      if (showSquares) {
+        for (const p of points) {
+          const yHat = slope * p.x + intercept;
+          const sp = dataToScreen(p.x, p.y);
+          const sh = dataToScreen(p.x, yHat);
+          const side = Math.abs(sh.sy - sp.sy);
+          const top = Math.min(sp.sy, sh.sy);
+          ctx.fillStyle = isDark ? 'rgba(217,138,108,0.18)' : 'rgba(217,138,108,0.20)';
+          ctx.strokeStyle = 'rgba(217,138,108,0.55)';
+          ctx.lineWidth = 1;
+          ctx.fillRect(sp.sx, top, side, side);
+          ctx.strokeRect(sp.sx, top, side, side);
+        }
+      }
+
+      // 殘差線 (MAE)
+      if (showResiduals) {
+        ctx.strokeStyle = isDark ? 'rgba(159,192,214,0.8)' : 'rgba(94,130,155,0.8)';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([4, 3]);
+        for (const p of points) {
+          const sp = dataToScreen(p.x, p.y);
+          const sh = dataToScreen(p.x, slope * p.x + intercept);
+          ctx.beginPath();
+          ctx.moveTo(sp.sx, sp.sy);
+          ctx.lineTo(sh.sx, sh.sy);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+      }
+
+      // 迴歸直線
+      const l1 = dataToScreen(0, intercept);
+      const l2 = dataToScreen(100, slope * 100 + intercept);
+      ctx.beginPath();
+      ctx.strokeStyle = '#D98A6C';
+      ctx.lineWidth = 3;
+      ctx.moveTo(l1.sx, l1.sy);
+      ctx.lineTo(l2.sx, l2.sy);
+      ctx.stroke();
+
+      // 資料點
+      points.forEach((p, idx) => {
+        const s = dataToScreen(p.x, p.y);
+        ctx.beginPath();
+        ctx.arc(s.sx, s.sy, idx === dragIdx ? 8 : 6.5, 0, Math.PI * 2);
+        ctx.fillStyle = isDark ? '#9FC0D6' : '#4A6B82';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = isDark ? '#23262A' : '#FFFFFF';
+        ctx.stroke();
+      });
+    }
+
+    // ==========================================
+    // 6. 切換指標教學內容 & 高亮卡片
+    // ==========================================
+    function renderNav() {
+      const nav = document.getElementById('metricNav');
+      nav.innerHTML = '';
+      Object.values(METRICS).forEach(m => {
+        const btn = document.createElement('button');
+        const active = m.id === currentMetric;
+        btn.className = `px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all ${
+          active
+            ? 'bg-[#D98A6C] text-white shadow-sm'
+            : 'text-[#8C8071] dark:text-[#A89F92] hover:bg-[#EBF1F5] dark:hover:bg-[#2D353C]'
+        }`;
+        btn.textContent = m.short;
+        btn.onclick = () => switchMetric(m.id);
+        nav.appendChild(btn);
+      });
+    }
+
+    function highlightPython(code) {
+      let esc = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      esc = esc.replace(/(#.*)/g, '<span class="tok-com">$1</span>');
+      esc = esc.replace(/\b(from|import|print|as)\b/g, '<span class="tok-kw">$1</span>');
+      esc = esc.replace(/('[^']*'|"[^"]*")/g, '<span class="tok-str">$1</span>');
+      return esc;
+    }
+
+    function switchMetric(id) {
+      currentMetric = id;
+      const m = METRICS[id];
+      renderNav();
+
+      // 高亮對應的儀表板卡片
+      document.querySelectorAll('.metric-card').forEach(card => {
+        const active = card.dataset.card === id;
+        card.className = `metric-card cursor-pointer rounded-xl p-2.5 border transition-all ${
+          active
+            ? 'bg-[#FDF2EE] dark:bg-[#3F2B23] border-[#D98A6C] shadow-sm ring-1 ring-[#D98A6C]'
+            : 'bg-[#F7F4EF] dark:bg-[#1A1C1E] border-[#E5DFD5] dark:border-[#32363B] hover:border-[#CFC7BB]'
+        }`;
+      });
+
+      document.getElementById('detailTitle').textContent = m.title;
+      document.getElementById('detailTheory').innerHTML = m.theory;
+      document.getElementById('detailFormula').textContent = m.formula;
+      document.getElementById('detailAnalogy').textContent = m.analogy;
+      document.getElementById('detailSteps').innerHTML = m.steps
+        .map((s, i) => `<li class="flex gap-2.5"><span class="w-5 h-5 rounded-full bg-[#EBF1F5] dark:bg-[#2A3138] text-[#4A6B82] dark:text-[#9FC0D6] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">${i + 1}</span><span>${s}</span></li>`).join('');
+      document.getElementById('prosList').innerHTML = m.pros
+        .map(t => `<li class="flex gap-2.5"><span class="text-[#4A6B82] dark:text-[#9FC0D6] font-bold shrink-0">•</span><span>${t}</span></li>`).join('');
+      document.getElementById('consList').innerHTML = m.cons
+        .map(t => `<li class="flex gap-2.5"><span class="text-[#C47354] dark:text-[#E6A287] font-bold shrink-0">•</span><span>${t}</span></li>`).join('');
+      document.getElementById('codeBlock').innerHTML = highlightPython(m.code);
+      document.getElementById('copyBtnText').textContent = '一鍵複製';
+    }
+
+    // ==========================================
+    // 7. Canvas 拖曳、新增、刪除事件
+    // ==========================================
+    function findNearestPoint(sx, sy, radius = 14) {
+      let best = -1, minD = radius;
+      points.forEach((p, i) => {
+        const s = dataToScreen(p.x, p.y);
+        const d = Math.hypot(s.sx - sx, s.sy - sy);
+        if (d < minD) { minD = d; best = i; }
+      });
+      return best;
+    }
+
+    canvas.addEventListener('pointerdown', e => {
+      if (e.button === 2) return; // 右鍵交由 contextmenu 處理
+      const rect = canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+      const hit = findNearestPoint(sx, sy);
+      if (hit !== -1) {
+        dragIdx = hit;
+        canvas.classList.add('dragging');
+        canvas.setPointerCapture(e.pointerId);
+      } else {
+        const d = screenToData(sx, sy);
+        points.push({ x: clamp(d.x), y: clamp(d.y) });
+        updateMetricsAndRender();
+      }
+    });
+
+    canvas.addEventListener('pointermove', e => {
+      if (dragIdx === -1) return;
+      const rect = canvas.getBoundingClientRect();
+      const d = screenToData(e.clientX - rect.left, e.clientY - rect.top);
+      points[dragIdx] = { x: clamp(d.x), y: clamp(d.y) };
+      updateMetricsAndRender();
+    });
+
+    canvas.addEventListener('pointerup', e => {
+      if (dragIdx !== -1) {
+        dragIdx = -1;
+        canvas.classList.remove('dragging');
+        try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+      }
+    });
+
+    canvas.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const hit = findNearestPoint(e.clientX - rect.left, e.clientY - rect.top, 18);
+      if (hit !== -1) {
+        points.splice(hit, 1);
+        updateMetricsAndRender();
+      }
+    });
+
+    // 控制元件事件
+    document.querySelectorAll('.preset-btn').forEach(btn => btn.onclick = () => loadPreset(btn.dataset.preset));
+    document.getElementById('btnReset').onclick = () => loadPreset(currentPreset);
+    document.getElementById('btnAddOutlier').onclick = () => {
+      points.push({ x: 85, y: 12 });
+      updateMetricsAndRender();
+    };
+    document.getElementById('btnAutoOLS').onclick = () => fitOLS();
+
+    document.getElementById('toggleResiduals').onchange = e => { showResiduals = e.target.checked; render(); };
+    document.getElementById('toggleSquares').onchange = e => { showSquares = e.target.checked; render(); };
+    document.getElementById('toggleMean').onchange = e => { showMean = e.target.checked; render(); };
+
+    document.getElementById('slopeSlider').oninput = e => {
+      slope = parseFloat(e.target.value);
+      document.getElementById('slopeVal').textContent = slope.toFixed(2);
+      updateMetricsAndRender();
+    };
+    document.getElementById('interceptSlider').oninput = e => {
+      intercept = parseFloat(e.target.value);
+      document.getElementById('interceptVal').textContent = intercept.toFixed(1);
+      updateMetricsAndRender();
+    };
+    document.getElementById('kSlider').oninput = e => {
+      kFeatures = parseInt(e.target.value, 10);
+      document.getElementById('kVal').textContent = kFeatures;
+      updateMetricsAndRender();
+    };
+
+    document.querySelectorAll('.metric-card').forEach(card => {
+      card.onclick = () => switchMetric(card.dataset.card);
+    });
+
+    // 一鍵複製程式碼
+    document.getElementById('copyCodeBtn').onclick = () => {
+      const ta = document.createElement('textarea');
+      ta.value = METRICS[currentMetric].code;
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try {
+        document.execCommand('copy');
+        document.getElementById('copyBtnText').textContent = '已複製！';
+        setTimeout(() => { document.getElementById('copyBtnText').textContent = '一鍵複製'; }, 1800);
+      } catch (err) { console.error(err); }
+      document.body.removeChild(ta);
+    };
+
+    // 主題切換
+    document.getElementById('themeToggle').onclick = () => {
+      document.documentElement.classList.toggle('dark');
+      render();
+    };
+
+    // 小測驗
+    let answered = {};
+    function renderQuiz() {
+      const container = document.getElementById('quizContainer');
+      container.innerHTML = '';
+      document.getElementById('quizScore').textContent = `已答對 0 / ${QUIZ.length} 題`;
+      QUIZ.forEach((item, qi) => {
+        const card = document.createElement('div');
+        card.className = 'p-4 rounded-xl bg-[#FAF8F5] dark:bg-[#1D2024] border border-[#E5DFD5] dark:border-[#32363B] space-y-2.5';
+        const qTitle = document.createElement('div');
+        qTitle.className = 'text-sm font-semibold';
+        qTitle.textContent = item.q;
+        card.appendChild(qTitle);
+
+        const optsDiv = document.createElement('div');
+        optsDiv.className = 'grid grid-cols-1 sm:grid-cols-3 gap-2';
+        item.options.forEach((opt, oi) => {
+          const btn = document.createElement('button');
+          btn.className = 'text-left text-xs sm:text-sm px-3 py-2 rounded-lg border border-[#E5DFD5] dark:border-[#3A3E44] bg-white dark:bg-[#23262A] hover:bg-[#EBF1F5] dark:hover:bg-[#2D353C] transition-colors';
+          btn.textContent = opt;
+          btn.onclick = () => {
+            answered[qi] = (oi === item.answer);
+            optsDiv.querySelectorAll('button').forEach((b, bi) => {
+              b.className = 'text-left text-xs sm:text-sm px-3 py-2 rounded-lg border transition-colors ' +
+                (bi === item.answer
+                  ? 'bg-[#EBF1F5] dark:bg-[#2D3A45] border-[#4A6B82] text-[#2F2A26] dark:text-[#EDE9E3] font-semibold'
+                  : bi === oi
+                    ? 'bg-[#FDF2EE] dark:bg-[#3F2B23] border-[#C47354] text-[#C47354]'
+                    : 'bg-white dark:bg-[#23262A] border-[#E5DFD5] dark:border-[#3A3E44] opacity-60');
+            });
+            fb.classList.remove('hidden');
+            fb.textContent = (oi === item.answer ? '✅ 答對了！' : '❌ 再想想看：') + item.explain;
+            const score = Object.values(answered).filter(Boolean).length;
+            document.getElementById('quizScore').textContent = `已答對 ${score} / ${QUIZ.length} 題`;
+          };
+          optsDiv.appendChild(btn);
+        });
+        card.appendChild(optsDiv);
+        const fb = document.createElement('div');
+        fb.className = 'hidden text-xs text-[#5E7080] dark:text-[#9CB0C0] pt-1';
+        card.appendChild(fb);
+        container.appendChild(card);
+      });
+    }
+
+    document.getElementById('btnResetQuiz').onclick = () => {
+      answered = {};
+      renderQuiz();
+    };
+
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('load', () => {
+      renderQuiz();
+      switchMetric('mae');
+      loadPreset('linear');
+      resizeCanvas();
+    });
+  </script>
+</body>
+</html>

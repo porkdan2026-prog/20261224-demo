@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>分類模型評估指標互動式教學 (Classification Evaluation Metrics)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      background-color: #F7F4EF;
+      color: #2F2A26;
+    }
+    .dark body {
+      background-color: #1A1C1E;
+      color: #EDE9E3;
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CFC7BB; border-radius: 4px; }
+    .dark ::-webkit-scrollbar-thumb { background: #4A4D52; }
+    input[type="range"].terra-slider { accent-color: #D98A6C; }
+    input[type="range"].mist-slider { accent-color: #5E829B; }
+    .tok-kw { color: #e2a478; font-weight: 500; }
+    .tok-str { color: #8ec07c; }
+    .tok-com { color: #928374; font-style: italic; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col transition-colors duration-200">
+
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-30 bg-[#F7F4EF]/92 dark:bg-[#1A1C1E]/92 backdrop-blur border-b border-[#E5DFD5] dark:border-[#32363B]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-[#D98A6C] flex items-center justify-center text-white font-bold shadow-sm shrink-0 text-xs">
+          CM
+        </div>
+        <div class="truncate">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">分類模型評估指標互動式教學</h1>
+          <p class="text-[11px] text-[#8C8071] dark:text-[#A89F92] hidden sm:block">Classification Evaluation Metrics · 閾值模擬 · 混淆矩陣 · ROC 與 AUC</p>
+        </div>
+      </div>
+
+      <button id="themeToggle" class="p-2 rounded-xl border border-[#E5DFD5] dark:border-[#3A3E44] bg-white dark:bg-[#25282C] hover:bg-[#EBF1F5] dark:hover:bg-[#32363B] transition-colors shrink-0" title="切換明亮/深色模式">
+        <svg class="w-5 h-5 hidden dark:block text-[#E5B887]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+        <svg class="w-5 h-5 block dark:hidden text-[#8C8071]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+      </button>
+    </div>
+
+    <!-- 六大指標切換分頁 -->
+    <nav class="max-w-7xl mx-auto px-4 sm:px-6 flex gap-1.5 overflow-x-auto pb-3 pt-1" id="metricNav"></nav>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 w-full flex-1 space-y-6">
+
+    <!-- 區塊 1：互動模擬區 -->
+    <section class="bg-white dark:bg-[#23262A] rounded-2xl border border-[#E5DFD5] dark:border-[#32363B] shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#E5DFD5] dark:border-[#32363B] flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span class="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[#D98A6C]">
+            <span class="w-2 h-2 rounded-full bg-[#D98A6C]"></span>
+            互動模擬器 · 雙向聯動
+          </span>
+          <h2 id="scenarioTitle" class="text-lg sm:text-xl font-bold mt-0.5">平衡資料集 (一般分類)</h2>
+        </div>
+
+        <!-- 預設情境按鈕 -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button data-scenario="balanced" class="scenario-btn px-3 py-1.5 text-xs font-semibold rounded-xl transition-colors bg-[#D98A6C] text-white">平衡資料集</button>
+          <button data-scenario="imbalanced" class="scenario-btn px-3 py-1.5 text-xs font-semibold rounded-xl transition-colors bg-[#EBF1F5] dark:bg-[#2D353C] hover:bg-[#D9E4EC]">極度不平衡 (詐欺偵測)</button>
+          <button data-scenario="medical" class="scenario-btn px-3 py-1.5 text-xs font-semibold rounded-xl transition-colors bg-[#EBF1F5] dark:bg-[#2D353C] hover:bg-[#D9E4EC]">醫療篩檢 (重 Recall)</button>
+          <button data-scenario="spam" class="scenario-btn px-3 py-1.5 text-xs font-semibold rounded-xl transition-colors bg-[#EBF1F5] dark:bg-[#2D353C] hover:bg-[#D9E4EC]">垃圾信過濾 (重 Precision)</button>
+        </div>
+      </div>
+
+      <!-- 模擬器主體網格 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-0">
+        <!-- 左側：預測機率分佈曲線與閾值滑桿 + ROC 曲線 -->
+        <div class="lg:col-span-7 p-4 sm:p-5 bg-[#FAF8F5] dark:bg-[#1D2024] space-y-4">
+          <!-- 機率分佈曲線 Canvas -->
+          <div class="bg-white dark:bg-[#23262A] rounded-xl border border-[#E5DFD5] dark:border-[#32363B] p-3.5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span class="font-bold">預測機率分佈與分類閾值 (Threshold)</span>
+              <div class="flex items-center gap-3 text-[11px] text-[#8C8071] dark:text-[#A89F92]">
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[#8BAEC7]/60 border border-[#5E829B]"></span>負類別 (實際 0)</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[#D98A6C]/60 border border-[#C47354]"></span>正類別 (實際 1)</span>
+              </div>
+            </div>
+
+            <div class="w-full h-48 sm:h-52 relative">
+              <canvas id="distCanvas" class="w-full h-full block"></canvas>
+            </div>
+
+            <div class="space-y-1 pt-1">
+              <div class="flex justify-between text-xs font-medium">
+                <span>調整分類閾值 (≥ 閾值判定為正類別)</span>
+                <span id="thresholdVal" class="font-mono font-bold text-[#D98A6C]">0.50</span>
+              </div>
+              <input type="range" id="thresholdSlider" min="0.01" max="0.99" step="0.01" value="0.50" class="terra-slider w-full h-1.5 bg-[#E5DFD5] dark:bg-[#3A3E44] rounded-lg appearance-none cursor-pointer">
+              <div class="flex justify-between text-[10px] text-[#8C8071] dark:text-[#A89F92]">
+                <span>0.01 (寬鬆，高 Recall / 低 Precision)</span>
+                <span>0.99 (嚴格，高 Precision / 低 Recall)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 即時 ROC 曲線 Canvas -->
+          <div class="bg-white dark:bg-[#23262A] rounded-xl border border-[#E5DFD5] dark:border-[#32363B] p-3.5">
+            <div class="flex items-center justify-between gap-2 mb-2 text-xs">
+              <span class="font-bold">即時 ROC 曲線與 AUC 面積</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-[#EBF1F5] dark:bg-[#2A3138] font-mono font-bold text-[#4A6B82] dark:text-[#9FC0D6]">AUC = <span id="aucVal">0.92</span></span>
+            </div>
+            <div class="w-full h-56 relative">
+              <canvas id="rocCanvas" class="w-full h-full block"></canvas>
+            </div>
+            <p class="text-[11px] text-[#8C8071] dark:text-[#A89F92] mt-2">
+              說明：紅點代表目前閾值 (Threshold) 對應的 <code class="font-mono">(FPR, TPR)</code> 位置；虛線代表隨機猜測 (AUC = 0.50)。
+            </p>
+          </div>
+        </div>
+
+        <!-- 右側：2×2 混淆矩陣 + 即時指標 + 手動微調滑桿 -->
+        <div class="lg:col-span-5 p-5 border-t lg:border-t-0 lg:border-l border-[#E5DFD5] dark:border-[#32363B] flex flex-col gap-5">
+          <!-- 2x2 混淆矩陣 -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-[#8C8071] dark:text-[#A89F92]">2×2 混淆矩陣 (Confusion Matrix)</h3>
+              <span id="totalSamplesBadge" class="text-[11px] font-mono text-[#8C8071] dark:text-[#A89F92]">總樣本: 1000</span>
+            </div>
+
+            <div class="grid grid-cols-12 gap-1.5 text-center text-xs">
+              <div class="col-span-2"></div>
+              <div class="col-span-5 text-[11px] font-semibold text-[#8C8071] dark:text-[#A89F92] pb-0.5">預測為正 (Positive)</div>
+              <div class="col-span-5 text-[11px] font-semibold text-[#8C8071] dark:text-[#A89F92] pb-0.5">預測為負 (Negative)</div>
+
+              <!-- 實際為正 -->
+              <div class="col-span-2 flex items-center justify-center text-[11px] font-semibold text-[#8C8071] dark:text-[#A89F92] leading-tight">實際<br>為正</div>
+              <div id="cellTP" class="col-span-5 rounded-xl p-3 border border-[#D98A6C]/50 transition-colors">
+                <div class="text-[11px] font-bold text-[#9C5236] dark:text-[#F0B49D]">TP (真正例)</div>
+                <div id="valTP" class="text-2xl font-bold font-mono mt-0.5">0</div>
+              </div>
+              <div id="cellFN" class="col-span-5 rounded-xl p-3 border border-[#E5DFD5] dark:border-[#3A3E44] transition-colors">
+                <div class="text-[11px] font-bold text-[#8C8071] dark:text-[#C5BDB1]">FN (偽負例 · 漏報)</div>
+                <div id="valFN" class="text-2xl font-bold font-mono mt-0.5">0</div>
+              </div>
+
+              <!-- 實際為負 -->
+              <div class="col-span-2 flex items-center justify-center text-[11px] font-semibold text-[#8C8071] dark:text-[#A89F92] leading-tight">實際<br>為負</div>
+              <div id="cellFP" class="col-span-5 rounded-xl p-3 border border-[#E5DFD5] dark:border-[#3A3E44] transition-colors">
+                <div class="text-[11px] font-bold text-[#8C8071] dark:text-[#C5BDB1]">FP (偽正例 · 誤報)</div>
+                <div id="valFP" class="text-2xl font-bold font-mono mt-0.5">0</div>
+              </div>
+              <div id="cellTN" class="col-span-5 rounded-xl p-3 border border-[#8BAEC7]/50 transition-colors">
+                <div class="text-[11px] font-bold text-[#3E5C73] dark:text-[#B5CFE2]">TN (真負例)</div>
+                <div id="valTN" class="text-2xl font-bold font-mono mt-0.5">0</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 即時指標數值卡片 -->
+          <div class="grid grid-cols-3 gap-2">
+            <div class="bg-[#F7F4EF] dark:bg-[#1A1C1E] rounded-xl p-2.5 border border-[#E5DFD5] dark:border-[#32363B]">
+              <div class="text-[10px] text-[#8C8071] dark:text-[#A89F92]">Accuracy</div>
+              <div id="mAcc" class="text-lg font-bold font-mono mt-0.5">--</div>
+            </div>
+            <div class="bg-[#F7F4EF] dark:bg-[#1A1C1E] rounded-xl p-2.5 border border-[#E5DFD5] dark:border-[#32363B]">
+              <div class="text-[10px] text-[#8C8071] dark:text-[#A89F92]">Precision</div>
+              <div id="mPrec" class="text-lg font-bold font-mono text-[#D98A6C] mt-0.5">--</div>
+            </div>
+            <div class="bg-[#F7F4EF] dark:bg-[#1A1C1E] rounded-xl p-2.5 border border-[#E5DFD5] dark:border-[#32363B]">
+              <div class="text-[10px] text-[#8C8071] dark:text-[#A89F92]">Recall (TPR)</div>
+              <div id="mRec" class="text-lg font-bold font-mono text-[#4A6B82] dark:text-[#9FC0D6] mt-0.5">--</div>
+            </div>
+            <div class="bg-[#F7F4EF] dark:bg-[#1A1C1E] rounded-xl p-2.5 border border-[#E5DFD5] dark:border-[#32363B]">
+              <div class="text-[10px] text-[#8C8071] dark:text-[#A89F92]">F1-Score</div>
+              <div id="mF1" class="text-lg font-bold font-mono text-[#D98A6C] mt-0.5">--</div>
+            </div>
+            <div class="bg-[#F7F4EF] dark:bg-[#1A1C1E] rounded-xl p-2.5 border border-[#E5DFD5] dark:border-[#32363B]">
+              <div class="text-[10px] text-[#8C8071] dark:text-[#A89F92]">FPR (誤報率)</div>
+              <div id="mFPR" class="text-lg font-bold font-mono mt-0.5">--</div>
+            </div>
+            <div class="bg-[#F7F4EF] dark:bg-[#1A1C1E] rounded-xl p-2.5 border border-[#E5DFD5] dark:border-[#32363B]">
+              <div class="text-[10px] text-[#8C8071] dark:text-[#A89F92]">正樣本比例</div>
+              <div id="mPosRate" class="text-lg font-bold font-mono mt-0.5">--</div>
+            </div>
+          </div>
+
+          <!-- 手動微調 TP / FP / FN / TN 滑桿 -->
+          <div class="pt-4 border-t border-[#E5DFD5] dark:border-[#32363B] space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-[#8C8071] dark:text-[#A89F92]">手動微調四格數值 (極端測試)</h3>
+              <span id="manualModeTag" class="hidden text-[10px] px-2 py-0.5 rounded-full bg-[#FDF2EE] dark:bg-[#3F2B23] text-[#C47354] font-semibold">手動覆寫中</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+              <label class="space-y-1">
+                <div class="flex justify-between"><span>TP</span><span id="sValTP" class="font-mono font-bold">0</span></div>
+                <input type="range" id="sliderTP" min="0" max="1000" value="400" class="terra-slider w-full h-1.5 bg-[#E5DFD5] dark:bg-[#3A3E44] rounded-lg appearance-none cursor-pointer">
+              </label>
+              <label class="space-y-1">
+                <div class="flex justify-between"><span>FN</span><span id="sValFN" class="font-mono font-bold">0</span></div>
+                <input type="range" id="sliderFN" min="0" max="1000" value="100" class="terra-slider w-full h-1.5 bg-[#E5DFD5] dark:bg-[#3A3E44] rounded-lg appearance-none cursor-pointer">
+              </label>
+              <label class="space-y-1">
+                <div class="flex justify-between"><span>FP</span><span id="sValFP" class="font-mono font-bold">0</span></div>
+                <input type="range" id="sliderFP" min="0" max="1000" value="80" class="mist-slider w-full h-1.5 bg-[#E5DFD5] dark:bg-[#3A3E44] rounded-lg appearance-none cursor-pointer">
+              </label>
+              <label class="space-y-1">
+                <div class="flex justify-between"><span>TN</span><span id="sValTN" class="font-mono font-bold">0</span></div>
+                <input type="range" id="sliderTN" min="0" max="1000" value="420" class="mist-slider w-full h-1.5 bg-[#E5DFD5] dark:bg-[#3A3E44] rounded-lg appearance-none cursor-pointer">
+              </label>
+            </div>
+          </div>
+
+          <div id="scenarioNote" class="text-xs leading-relaxed bg-[#EBF1F5] dark:bg-[#2A3138] border border-[#D9E4EC] dark:border-[#3A454E] rounded-xl p-3 text-[#3E5363] dark:text-[#C5D5E2]">
+            試著切換到「極度不平衡 (詐欺偵測)」，觀察即使全部預測為正常 (TP=0)，Accuracy 依然極高的陷阱！
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 區塊 2：動態教學內容（核心原理、公式、比喻、運作步驟） -->
+    <section class="bg-white dark:bg-[#23262A] rounded-2xl border border-[#E5DFD5] dark:border-[#32363B] shadow-sm p-5 sm:p-6">
+      <div class="mb-4">
+        <span class="text-xs font-semibold tracking-wider text-[#D98A6C]">指標詳解 · 原理與直覺</span>
+        <h3 id="detailTitle" class="text-xl font-bold mt-0.5">混淆矩陣 (Confusion Matrix)</h3>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+        <div class="md:col-span-7 space-y-4">
+          <div id="detailTheory" class="text-sm leading-relaxed space-y-3 opacity-90"></div>
+          <div class="pt-1">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-[#8C8071] dark:text-[#A89F92] mb-2">計算步驟 / 運作方式</h4>
+            <ol id="detailSteps" class="space-y-2 text-sm opacity-90"></ol>
+          </div>
+        </div>
+
+        <div class="md:col-span-5 space-y-4">
+          <div class="bg-[#23262A] dark:bg-[#16181B] text-[#F2EFE9] rounded-xl p-4 font-mono text-xs sm:text-sm leading-relaxed border border-[#3A3E44] shadow-inner">
+            <div class="text-[10px] uppercase tracking-wider text-[#A89F92] mb-1.5 font-sans">數學公式 (分子與分母意義)</div>
+            <div id="detailFormula" class="whitespace-pre-wrap"></div>
+          </div>
+
+          <div class="bg-[#EBF1F5] dark:bg-[#2A3138] border border-[#D9E4EC] dark:border-[#3A454E] rounded-xl p-4 text-sm leading-relaxed">
+            <div class="font-bold text-[#4B5D6B] dark:text-[#B5C8D6] mb-1">💡 生活化比喻</div>
+            <div id="detailAnalogy" class="opacity-90"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 區塊 3：優點與缺點對照卡片 -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div class="bg-white dark:bg-[#23262A] rounded-2xl border border-[#D9E4EC] dark:border-[#3A454E] shadow-sm p-5">
+        <div class="flex items-center gap-2 mb-3">
+          <div class="w-7 h-7 rounded-lg bg-[#EBF1F5] dark:bg-[#2D3A45] text-[#4A6B82] dark:text-[#9FC0D6] flex items-center justify-center font-bold">✓</div>
+          <h3 class="text-base font-bold">優點與適用場景</h3>
+        </div>
+        <ul id="prosList" class="space-y-2.5 text-sm opacity-90"></ul>
+      </div>
+
+      <div class="bg-white dark:bg-[#23262A] rounded-2xl border border-[#EAD4C9] dark:border-[#4D382F] shadow-sm p-5">
+        <div class="flex items-center gap-2 mb-3">
+          <div class="w-7 h-7 rounded-lg bg-[#FDF2EE] dark:bg-[#3F2B23] text-[#C47354] dark:text-[#E6A287] flex items-center justify-center font-bold">✕</div>
+          <h3 class="text-base font-bold">缺點與注意事項</h3>
+        </div>
+        <ul id="consList" class="space-y-2.5 text-sm opacity-90"></ul>
+      </div>
+    </section>
+
+    <!-- 區塊 4：Python scikit-learn 程式碼展示 -->
+    <section class="bg-white dark:bg-[#23262A] rounded-2xl border border-[#E5DFD5] dark:border-[#32363B] shadow-sm overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-[#E5DFD5] dark:border-[#32363B] flex items-center justify-between gap-3">
+        <div>
+          <span class="text-xs font-semibold tracking-wider text-[#D98A6C]">實戰程式碼</span>
+          <h3 class="text-base font-bold">Python (Scikit-learn) 評估範例</h3>
+        </div>
+        <button id="copyCodeBtn" class="px-3.5 py-1.5 rounded-xl bg-[#F7F4EF] dark:bg-[#1A1C1E] hover:bg-[#D98A6C] hover:text-white border border-[#E5DFD5] dark:border-[#3A3E44] text-xs font-semibold transition-all flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+          <span id="copyBtnText">一鍵複製</span>
+        </button>
+      </div>
+      <div class="bg-[#23262A] dark:bg-[#16181B] text-[#EDE9E3] p-5 overflow-x-auto text-xs sm:text-sm font-mono leading-relaxed">
+        <pre><code id="codeBlock"></code></pre>
+      </div>
+    </section>
+
+    <!-- 區塊 5：六大指標綜合比較表 -->
+    <section class="bg-white dark:bg-[#23262A] rounded-2xl border border-[#E5DFD5] dark:border-[#32363B] shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#E5DFD5] dark:border-[#32363B]">
+        <span class="text-xs font-semibold tracking-wider text-[#D98A6C]">總覽比較</span>
+        <h3 class="text-lg font-bold mt-0.5">六大分類評估指標綜合比較表</h3>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-[#EBF1F5] dark:bg-[#2A3138] text-[#4B5D6B] dark:text-[#C5D5E2] text-xs uppercase">
+            <tr>
+              <th class="px-5 py-3 font-semibold">指標名稱</th>
+              <th class="px-4 py-3 font-semibold">公式</th>
+              <th class="px-4 py-3 font-semibold">數值範圍</th>
+              <th class="px-4 py-3 font-semibold">對類別不平衡敏感度</th>
+              <th class="px-4 py-3 font-semibold">最適合場景</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[#E5DFD5] dark:divide-[#32363B]">
+            <tr class="hover:bg-[#FAF8F5] dark:hover:bg-[#2A2D32]">
+              <td class="px-5 py-3 font-semibold text-[#D98A6C]">混淆矩陣</td>
+              <td class="px-4 py-3 font-mono text-xs">[TP, FN; FP, TN]</td>
+              <td class="px-4 py-3">非負整數</td>
+              <td class="px-4 py-3">低（完整呈現細節）</td>
+              <td class="px-4 py-3">所有分類任務的錯誤診斷基礎</td>
+            </tr>
+            <tr class="hover:bg-[#FAF8F5] dark:hover:bg-[#2A2D32]">
+              <td class="px-5 py-3 font-semibold text-[#D98A6C]">Accuracy</td>
+              <td class="px-4 py-3 font-mono text-xs">(TP + TN) / 總數</td>
+              <td class="px-4 py-3 font-mono">0 ~ 1</td>
+              <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-[#FDF2EE] dark:bg-[#3F2B23] text-[#C47354] text-xs font-semibold">極高（易失真）</span></td>
+              <td class="px-4 py-3">類別比例均衡的一般分類</td>
+            </tr>
+            <tr class="hover:bg-[#FAF8F5] dark:hover:bg-[#2A2D32]">
+              <td class="px-5 py-3 font-semibold text-[#D98A6C]">Precision</td>
+              <td class="px-4 py-3 font-mono text-xs">TP / (TP + FP)</td>
+              <td class="px-4 py-3 font-mono">0 ~ 1</td>
+              <td class="px-4 py-3">低</td>
+              <td class="px-4 py-3">誤報代價高（如垃圾信過濾、推薦系統）</td>
+            </tr>
+            <tr class="hover:bg-[#FAF8F5] dark:hover:bg-[#2A2D32]">
+              <td class="px-5 py-3 font-semibold text-[#D98A6C]">Recall</td>
+              <td class="px-4 py-3 font-mono text-xs">TP / (TP + FN)</td>
+              <td class="px-4 py-3 font-mono">0 ~ 1</td>
+              <td class="px-4 py-3">低</td>
+              <td class="px-4 py-3">漏報代價高（如癌症篩檢、詐欺偵測）</td>
+            </tr>
+            <tr class="hover:bg-[#FAF8F5] dark:hover:bg-[#2A2D32]">
+              <td class="px-5 py-3 font-semibold text-[#D98A6C]">F1-Score</td>
+              <td class="px-4 py-3 font-mono text-xs">2·(P·R)/(P+R)</td>
+              <td class="px-4 py-3 font-mono">0 ~ 1</td>
+              <td class="px-4 py-3">低</td>
+              <td class="px-4 py-3">類別不平衡且需兼顧 P 與 R</td>
+            </tr>
+            <tr class="hover:bg-[#FAF8F5] dark:hover:bg-[#2A2D32]">
+              <td class="px-5 py-3 font-semibold text-[#D98A6C]">ROC / AUC</td>
+              <td class="px-4 py-3 font-mono text-xs">TPR vs FPR 面積</td>
+              <td class="px-4 py-3 font-mono">0 ~ 1 (0.5=隨機)</td>
+              <td class="px-4 py-3">低（跨閾值評估）</td>
+              <td class="px-4 py-3">比較不同模型的整體排序能力</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 區塊 6：互動式小測驗 -->
+    <section class="bg-white dark:bg-[#23262A] rounded-2xl border border-[#E5DFD5] dark:border-[#32363B] shadow-sm p-5 sm:p-6">
+      <div class="mb-4 flex items-center justify-between gap-2">
+        <div>
+          <span class="text-xs font-semibold tracking-wider text-[#D98A6C]">學習驗收</span>
+          <h3 class="text-lg font-bold mt-0.5">互動小測驗（3 題）</h3>
+        </div>
+        <div id="quizScore" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-[#EBF1F5] dark:bg-[#2A3138] text-[#4B5D6B] dark:text-[#C5D5E2]">
+          已答對 0 / 3 題
+        </div>
+      </div>
+      <div id="quizContainer" class="space-y-4"></div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-[#E5DFD5] dark:border-[#32363B] py-5 text-center text-xs text-[#8C8071] dark:text-[#A89F92]">
+    分類模型評估指標互動式教學 · 純前端即時運算示範 (HTML5 Canvas + Vanilla JS)
+  </footer>
+
+  <script>
+    // ==========================================
+    // 1. 六大評估指標教學內容
+    // ==========================================
+    const METRICS_INFO = {
+      cm: {
+        id: 'cm',
+        short: '混淆矩陣',
+        title: '混淆矩陣 (Confusion Matrix)',
+        theory: `
+          <p><strong>混淆矩陣</strong>是所有分類評估指標的基石。它以 2×2 的表格完整呈現模型預測結果與真實標籤之間的四種組合：<strong>真正例 (TP)</strong>、<strong>真負例 (TN)</strong>、<strong>偽正例 (FP，誤報)</strong> 與 <strong>偽負例 (FN，漏報)</strong>。</p>
+          <p>單看一個總分（如準確率）常常會掩蓋模型犯錯的方向；透過混淆矩陣，你可以一眼看出模型究竟是「太容易誤報 (FP 多)」還是「太容易漏報 (FN 多)」。</p>
+        `,
+        formula: `             預測為正        預測為負\n實際為正   [   TP   ]    [   FN (漏報) ]\n實際為負   [ FP (誤報)]  [   TN   ]`,
+        analogy: '就像法院審判：TP=成功抓到壞人、TN=正確釋放好人、FP=冤枉好人（偽陽性）、FN=放走壞人（偽陰性）。',
+        steps: [
+          '收集模型對驗證集的真實標籤 y_true 與預測類別 y_pred。',
+          '逐筆比對並累計到 TP、FN、FP、TN 四個格子中。',
+          '根據對角線 (TP + TN) 觀察答對比例，並依據業務成本檢視 FP 或 FN。'
+        ],
+        pros: [
+          '資訊最完整，能同時看清誤報 (FP) 與漏報 (FN) 的真實數量。',
+          '所有其他指標 (Accuracy, Precision, Recall, F1) 皆由這四格計算而來。',
+          '可輕鬆擴展至多分類任務 (N×N 矩陣)。'
+        ],
+        cons: [
+          '本身不是單一數值，較難直接用於自動化超參數搜尋或排行榜排名。',
+          '當類別數量極多（例如 100 類）時，視覺上會變得難以閱讀。'
+        ],
+        code: `from sklearn.metrics import confusion_matrix, ConfusionMatrixDisplay
+import matplotlib.pyplot as plt
+
+y_true = [1, 0, 1, 1, 0, 1, 0, 0]
+y_pred = [1, 0, 0, 1, 1, 1, 0, 0]
+
+# 計算混淆矩陣: [[TN, FP], [FN, TP]]
+cm = confusion_matrix(y_true, y_pred)
+tn, fp, fn, tp = cm.ravel()
+print(f"TP={tp}, FP={fp}, FN={fn}, TN={tn}")
+
+# 繪製混淆矩陣圖表
+ConfusionMatrixDisplay(cm).plot(cmap="Blues")
+plt.show()`
+      },
+      acc: {
+        id: 'acc',
+        short: '準確率 (Accuracy)',
+        title: '準確率 (Accuracy)',
+        theory: `
+          <p><strong>準確率 (Accuracy)</strong> 是最直覺的指標，計算「所有預測中，答對的比例」。當資料集的正負類別數量接近時，準確率能有效反映模型表現。</p>
+          <p>然而在<strong>極度不平衡</strong>的資料集中（例如 99% 正常、1% 詐欺），一個「全部都猜正常」的笨模型也能拿到 99% 的準確率，卻完全抓不到任何詐欺犯，這就是著名的<strong>準確率陷阱 (Accuracy Paradox)</strong>。</p>
+        `,
+        formula: `Accuracy = (TP + TN) / (TP + TN + FP + FN)\n\n分子: 預測正確的總樣本數\n分母: 所有樣本總數`,
+        analogy: '就像考試答對題數除以總題數；但如果 100 題中有 99 題都是是非題的「否」，全部瞎猜「否」也能考 99 分，卻什麼也沒學會。',
+        steps: [
+          '將混淆矩陣主對角線的正確數相加 (TP + TN)。',
+          '除以總樣本數 (TP + TN + FP + FN)。',
+          '結果介於 0 ~ 1 之間，越接近 1 代表整體正確率越高。'
+        ],
+        pros: [
+          '最直覺、最容易向非技術人員解釋。',
+          '在類別比例均衡且 FP / FN 代價相近時非常實用。'
+        ],
+        cons: [
+          '對<strong>類別不平衡極度敏感</strong>，會掩蓋少數類別的預測失敗。',
+          '無法區分錯誤是來自誤報 (FP) 還是漏報 (FN)。'
+        ],
+        code: `from sklearn.metrics import accuracy_score
+
+y_true = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]  # 90% 負類, 10% 正類
+y_pred = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]  # 全部預測為 0
+
+acc = accuracy_score(y_true, y_pred)
+print(f"Accuracy: {acc:.2%}")  # 竟然高達 90%！但完全沒抓到正類`
+      },
+      prec: {
+        id: 'prec',
+        short: '精確率 (Precision)',
+        title: '精確率 (Precision)',
+        theory: `
+          <p><strong>精確率 (Precision)</strong> 關注的是「模型<strong>預測為正類別</strong>的樣本中，有多少比例真的是正類別？」。它專門用來衡量模型的<strong>誤報 (FP) 控制能力</strong>。</p>
+          <p>當我們把分類閾值 (Threshold) 調高時，模型會變得更謹慎，只敢對最有把握的樣本喊「正類」，因此 Precision 通常會上升（誤報減少）。</p>
+        `,
+        formula: `Precision = TP / (TP + FP)\n\n分子: 預測為正且真的為正 (TP)\n分母: 所有被預測為正的樣本 (TP + FP)`,
+        analogy: '就像「垃圾信過濾器」：只要被你丟進垃圾桶的信（預測為正），必須幾乎全都是垃圾信（低 FP），不能把重要的面試通知誤判掉！',
+        steps: [
+          '找出所有被模型判定為正類別的樣本 (TP + FP)。',
+          '確認其中真正屬於正類別的數量 (TP)。',
+          '將 TP 除以 (TP + FP) 即得到精確率。'
+        ],
+        pros: [
+          '在<strong>誤報 (FP) 成本極高</strong>的場景（如垃圾信、無罪推定、推薦系統）非常關鍵。',
+          '不會受到龐大的真負例 (TN) 數量稀釋。'
+        ],
+        cons: [
+          '完全忽略了漏報 (FN)：若只挑 1 筆最有把握的樣本預測為正，Precision 雖為 100%，但漏掉了其他所有正例。'
+        ],
+        code: `from sklearn.metrics import precision_score
+
+y_true = [1, 0, 1, 1, 0, 1, 0, 0]
+y_pred = [1, 0, 0, 1, 0, 1, 0, 0]  # 預測為正的 3 筆全中 (FP=0)
+
+prec = precision_score(y_true, y_pred)
+print(f"Precision: {prec:.2%}")  # 100%`
+      },
+      rec: {
+        id: 'rec',
+        short: '召回率 (Recall)',
+        title: '召回率 (Recall / Sensitivity / TPR)',
+        theory: `
+          <p><strong>召回率 (Recall)</strong> 又稱靈敏度 (Sensitivity) 或真正例率 (TPR)，關注的是「所有<strong>實際為正類別</strong>的樣本中，模型成功抓出了多少比例？」。它專門衡量模型的<strong>漏報 (FN) 控制能力</strong>。</p>
+          <p>當我們將分類閾值調低時，模型會寧可錯殺也不放過，因此 Recall 會上升（漏報減少），但通常也會帶來更多誤報 (FP)。</p>
+        `,
+        formula: `Recall (TPR) = TP / (TP + FN)\n\n分子: 成功抓出的正例 (TP)\n分母: 所有真實的正例總數 (TP + FN)`,
+        analogy: '就像「癌症篩檢」或「機場安檢」：寧可多做幾次複檢（容忍一些誤報 FP），也絕對不能放過任何一位真正的患者或危險物品（壓低漏報 FN）！',
+        steps: [
+          '找出所有實際標籤為正類別的樣本 (TP + FN)。',
+          '確認其中被模型成功預測為正的數量 (TP)。',
+          '將 TP 除以 (TP + FN) 即得到召回率。'
+        ],
+        pros: [
+          '在<strong>漏報 (FN) 成本極高</strong>的場景（如疾病篩檢、詐欺偵測、地震預警）不可或缺。',
+          '對類別不平衡不敏感。'
+        ],
+        cons: [
+          '完全忽略了誤報 (FP)：若把所有樣本都猜為正類，Recall 雖然是 100%，但系統將充滿假警報。'
+        ],
+        code: `from sklearn.metrics import recall_score
+
+y_true = [1, 0, 1, 1, 0, 1, 0, 0]
+y_pred = [1, 1, 1, 1, 0, 1, 1, 0]  # 抓到全部 4 個正例 (FN=0)
+
+rec = recall_score(y_true, y_pred)
+print(f"Recall: {rec:.2%}")  # 100%`
+      },
+      f1: {
+        id: 'f1',
+        short: 'F1-Score',
+        title: 'F1-Score (調和平均數)',
+        theory: `
+          <p><strong>F1-Score</strong> 是精確率 (Precision) 與召回率 (Recall) 的<strong>調和平均數 (Harmonic Mean)</strong>，用來在兩者的權衡 (Trade-off) 中取得單一綜合指標。</p>
+          <p>之所以使用「調和平均」而非「算術平均」，是因為它會<strong>嚴厲懲罰極端不平衡</strong>：如果 Precision 是 1.0 而 Recall 是 0.01，算術平均還有 0.505，但 F1-Score 只會有 0.02！</p>
+        `,
+        formula: `F1 = 2 · (Precision · Recall) / (Precision + Recall)\n   = 2·TP / (2·TP + FP + FN)`,
+        analogy: '就像評選全能選手，要求「速度 (Precision)」與「準度 (Recall)」不能有一項太差；只要其中一項接近 0，總分就會被直接拉低。',
+        steps: [
+          '先計算 Precision 與 Recall。',
+          '套用調和平均公式 2 × (P × R) / (P + R)。',
+          '結果介於 0 ~ 1，只有當 P 與 R 同時很高時，F1 才會接近 1。'
+        ],
+        pros: [
+          '在<strong>類別不平衡</strong>且同時重視誤報與漏報時，遠比 Accuracy 可靠。',
+          '能將 P 與 R 濃縮為單一分數，方便模型比較與超參數調優。'
+        ],
+        cons: [
+          '預設對 Precision 與 Recall 給予相同權重（若需偏重某一方可改用 Fβ-Score）。',
+          '未考慮真負例 (TN)，在需要評估負類預測品質的場合需搭配其他指標。'
+        ],
+        code: `from sklearn.metrics import f1_score, classification_report
+
+y_true = [1, 0, 1, 1, 0, 1, 0, 0]
+y_pred = [1, 0, 0, 1, 1, 1, 0, 0]
+
+print(f"F1-Score: {f1_score(y_true, y_pred):.4f}")
+print(classification_report(y_true, y_pred))`
+      },
+      roc: {
+        id: 'roc',
+        short: 'ROC 與 AUC',
+        title: 'ROC 曲線與 AUC (Area Under Curve)',
+        theory: `
+          <p><strong>ROC 曲線</strong>描繪的是「在<strong>所有可能的分類閾值 (0 ~ 1)</strong> 下」，橫軸<strong>偽正例率 (FPR)</strong> 與縱軸<strong>真正例率 (TPR = Recall)</strong> 的變化軌跡。</p>
+          <p><strong>AUC</strong> 則是 ROC 曲線下方的面積，範圍在 0 ~ 1 之間。AUC = 1.0 代表完美分類器；AUC = 0.5 代表完全隨機猜測（對角虛線）。</p>
+        `,
+        formula: `TPR = TP / (TP + FN)   (縱軸：召回率)\nFPR = FP / (FP + TN)   (橫軸：誤報率)\n\nAUC = ∫₀¹ TPR d(FPR)  (曲線下面積)`,
+        analogy: 'AUC 的機率直覺是：「隨機抽一個正樣本和一個負樣本，模型給正樣本的預測機率<strong>大於</strong>負樣本的機率」——衡量模型整體的<strong>排序能力</strong>！',
+        steps: [
+          '將分類閾值從 1.0 一路降到 0.0。',
+          '在每個閾值下計算對應的 (FPR, TPR) 座標並連成曲線。',
+          '使用梯形法計算曲線下方的總面積即為 AUC。'
+        ],
+        pros: [
+          '<strong>不受閾值選擇影響</strong>，能綜合評估模型在所有門檻下的區分能力。',
+          '對類別比例變化具有相對穩定性，適合比較不同演算法的整體排序實力。'
+        ],
+        cons: [
+          '在<strong>極度不平衡</strong>資料集中（負類遠多於正類），FPR 容易看起來很低，AUC 可能過於樂觀（此時建議改看 PR-AUC）。',
+          '不直接反映單一部署閾值下的實際誤報/漏報數量。'
+        ],
+        code: `from sklearn.metrics import roc_curve, roc_auc_score
+
+y_true  = [0, 0, 1, 0, 1, 1, 0, 1]
+y_score = [0.1, 0.35, 0.8, 0.4, 0.75, 0.9, 0.2, 0.6]
+
+fpr, tpr, thresholds = roc_curve(y_true, y_score)
+auc = roc_auc_score(y_true, y_score)
+print(f"ROC-AUC: {auc:.4f}")`
+      }
+    };
+
+    const SCENARIOS = {
+      balanced: {
+        title: '平衡資料集 (一般分類)',
+        nNeg: 500, nPos: 500,
+        muNeg: 0.32, sdNeg: 0.16,
+        muPos: 0.68, sdPos: 0.16,
+        threshold: 0.50,
+        note: '正負類別各佔 50%，此時 Accuracy 與 F1-Score 的表現非常接近且具代表性。'
+      },
+      imbalanced: {
+        title: '極度不平衡 (詐欺偵測)',
+        nNeg: 950, nPos: 50,
+        muNeg: 0.26, sdNeg: 0.14,
+        muPos: 0.62, sdPos: 0.18,
+        threshold: 0.85,
+        note: '注意 Accuracy 陷阱！詐欺僅佔 5%，即使閾值拉到 0.85 導致漏抓大量詐欺 (高 FN)，Accuracy 依然超過 95%！'
+      },
+      medical: {
+        title: '醫療篩檢 (強調高 Recall)',
+        nNeg: 700, nPos: 300,
+        muNeg: 0.30, sdNeg: 0.16,
+        muPos: 0.72, sdPos: 0.16,
+        threshold: 0.32,
+        note: '將閾值降到 0.32 以極大化 Recall，寧可讓少數健康人進行複檢 (FP)，也盡量避免漏診患者 (FN)。'
+      },
+      spam: {
+        title: '垃圾信過濾 (強調高 Precision)',
+        nNeg: 600, nPos: 400,
+        muNeg: 0.30, sdNeg: 0.16,
+        muPos: 0.72, sdPos: 0.16,
+        threshold: 0.74,
+        note: '將閾值拉高到 0.74 以極大化 Precision，確保被丟入垃圾桶的信幾乎都是真的垃圾信，減少誤殺重要信件 (FP)。'
+      }
+    };
+
+    const QUIZ = [
+      {
+        q: '1. 在只有 1% 交易為詐欺的資料集中，模型把所有交易都猜為「正常」，此時哪一個指標會高到令人誤判模型很好？',
+        options: ['Recall (召回率)', 'Accuracy (準確率)', 'F1-Score'],
+        answer: 1,
+        explain: '這就是著名的「準確率陷阱 (Accuracy Paradox)」，全部猜正常也能拿到 99% Accuracy，但對詐欺的 Recall 為 0%。'
+      },
+      {
+        q: '2. 進行癌症早期篩檢時，為了盡可能不漏掉任何一位真正患病的病人，我們應該最優先提高哪一個指標？',
+        options: ['Recall (召回率 / TPR)', 'Precision (精確率)', 'FPR (誤報率)'],
+        answer: 0,
+        explain: 'Recall = TP / (TP + FN)，提高 Recall 代表降低漏報 (FN)，避免真正的患者被誤判為健康。'
+      },
+      {
+        q: '3. ROC 曲線的 AUC 值如果是 0.5，代表這個分類模型的表現如何？',
+        options: ['完美分類器', '比隨機猜測更好', '相當於完全隨機猜測'],
+        answer: 2,
+        explain: 'ROC 曲線上的對角虛線代表 TPR = FPR，對應的 AUC = 0.5，表示模型完全沒有區分正負類別的能力。'
+      }
+    ];
+
+    // ==========================================
+    // 2. 數學輔助：常態分佈 PDF 與 CDF
+    // ==========================================
+    function normalPDF(x, mu, sd) {
+      const z = (x - mu) / sd;
+      return Math.exp(-0.5 * z * z) / (sd * Math.sqrt(2 * Math.PI));
+    }
+
+    // 誤差函數 erf 近似
+    function erf(x) {
+      const sign = x >= 0 ? 1 : -1;
+      x = Math.abs(x);
+      const t = 1 / (1 + 0.3275911 * x);
+      const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+      return sign * y;
+    }
+    const normalCDF = (x, mu, sd) => 0.5 * (1 + erf((x - mu) / (sd * Math.SQRT2)));
+
+    // ==========================================
+    // 3. 狀態與 DOM
+    // ==========================================
+    let currentMetric = 'cm';
+    let currentScenario = 'balanced';
+    let threshold = 0.50;
+    let manualOverride = false;
+    let counts = { tp: 400, fn: 100, fp: 80, tn: 420 };
+
+    const distCanvas = document.getElementById('distCanvas');
+    const distCtx = distCanvas.getContext('2d');
+    const rocCanvas = document.getElementById('rocCanvas');
+    const rocCtx = rocCanvas.getContext('2d');
+
+    function resizeCanvases() {
+      [distCanvas, rocCanvas].forEach(c => {
+        const rect = c.parentElement.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        c.width = Math.max(1, Math.floor(rect.width * dpr));
+        c.height = Math.max(1, Math.floor(rect.height * dpr));
+        c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+      });
+      renderAll();
+    }
+
+    function computeCountsFromThreshold() {
+      const s = SCENARIOS[currentScenario];
+      const fpr = 1 - normalCDF(threshold, s.muNeg, s.sdNeg);
+      const tpr = 1 - normalCDF(threshold, s.muPos, s.sdPos);
+      const tp = Math.round(s.nPos * tpr);
+      const fn = s.nPos - tp;
+      const fp = Math.round(s.nNeg * fpr);
+      const tn = s.nNeg - fp;
+      counts = { tp, fn, fp, tn };
+    }
+
+    function applyScenario(key) {
+      currentScenario = key;
+      manualOverride = false;
+      document.getElementById('manualModeTag').classList.add('hidden');
+      const s = SCENARIOS[key];
+      threshold = s.threshold;
+      document.getElementById('thresholdSlider').value = threshold.toFixed(2);
+      document.getElementById('thresholdVal').textContent = threshold.toFixed(2);
+      document.getElementById('scenarioTitle').textContent = s.title;
+      document.getElementById('scenarioNote').textContent = s.note;
+
+      document.querySelectorAll('.scenario-btn').forEach(btn => {
+        const active = btn.dataset.scenario === key;
+        btn.className = `scenario-btn px-3 py-1.5 text-xs font-semibold rounded-xl transition-colors ${
+          active ? 'bg-[#D98A6C] text-white' : 'bg-[#EBF1F5] dark:bg-[#2D353C] hover:bg-[#D9E4EC]'
+        }`;
+      });
+
+      computeCountsFromThreshold();
+      renderAll();
+    }
+
+    // ==========================================
+    // 4. 更新指標顯示與兩個 Canvas
+    // ==========================================
+    function renderAll() {
+      const { tp, fn, fp, tn } = counts;
+      const total = tp + fn + fp + tn;
+      const acc = total ? (tp + tn) / total : 0;
+      const prec = (tp + fp) ? tp / (tp + fp) : 0;
+      const rec = (tp + fn) ? tp / (tp + fn) : 0;
+      const f1 = (prec + rec) ? (2 * prec * rec) / (prec + rec) : 0;
+      const fpr = (fp + tn) ? fp / (fp + tn) : 0;
+      const posRate = total ? (tp + fn) / total : 0;
+
+      // 更新混淆矩陣數字與背景深淺
+      document.getElementById('valTP').textContent = tp;
+      document.getElementById('valFN').textContent = fn;
+      document.getElementById('valFP').textContent = fp;
+      document.getElementById('valTN').textContent = tn;
+      document.getElementById('totalSamplesBadge').textContent = `總樣本: ${total}`;
+
+      const maxCell = Math.max(1, tp, fn, fp, tn);
+      const isDark = document.documentElement.classList.contains('dark');
+      document.getElementById('cellTP').style.backgroundColor = `rgba(217, 138, 108, ${(0.10 + (tp / maxCell) * (isDark ? 0.45 : 0.35)).toFixed(2)})`;
+      document.getElementById('cellTN').style.backgroundColor = `rgba(139, 174, 199, ${(0.12 + (tn / maxCell) * (isDark ? 0.45 : 0.38)).toFixed(2)})`;
+      document.getElementById('cellFP').style.backgroundColor = `rgba(140, 128, 113, ${(0.05 + (fp / maxCell) * 0.25).toFixed(2)})`;
+      document.getElementById('cellFN').style.backgroundColor = `rgba(140, 128, 113, ${(0.05 + (fn / maxCell) * 0.25).toFixed(2)})`;
+
+      // 同步手動滑桿
+      document.getElementById('sliderTP').value = tp; document.getElementById('sValTP').textContent = tp;
+      document.getElementById('sliderFN').value = fn; document.getElementById('sValFN').textContent = fn;
+      document.getElementById('sliderFP').value = fp; document.getElementById('sValFP').textContent = fp;
+      document.getElementById('sliderTN').value = tn; document.getElementById('sValTN').textContent = tn;
+
+      // 更新指標卡片
+      document.getElementById('mAcc').textContent = `${(acc * 100).toFixed(1)}%`;
+      document.getElementById('mPrec').textContent = `${(prec * 100).toFixed(1)}%`;
+      document.getElementById('mRec').textContent = `${(rec * 100).toFixed(1)}%`;
+      document.getElementById('mF1').textContent = f1.toFixed(3);
+      document.getElementById('mFPR').textContent = `${(fpr * 100).toFixed(1)}%`;
+      document.getElementById('mPosRate').textContent = `${(posRate * 100).toFixed(1)}%`;
+
+      drawDistribution();
+      drawROC(fpr, rec);
+    }
+
+    function drawDistribution() {
+      const w = distCanvas.clientWidth;
+      const h = distCanvas.clientHeight;
+      if (w === 0 || h === 0) return;
+      const isDark = document.documentElement.classList.contains('dark');
+      const s = SCENARIOS[currentScenario];
+
+      distCtx.clearRect(0, 0, w, h);
+      const padL = 16, padR = 16, padT = 14, padB = 26;
+      const pw = w - padL - padR;
+      const ph = h - padT - padB;
+
+      // 計算最大密度用於縮放高度
+      const peakNeg = normalPDF(s.muNeg, s.muNeg, s.sdNeg) * (s.nNeg / (s.nNeg + s.nPos));
+      const peakPos = normalPDF(s.muPos, s.muPos, s.sdPos) * (s.nPos / (s.nNeg + s.nPos));
+      const maxY = Math.max(peakNeg, peakPos) * 1.15;
+
+      const xToPx = x => padL + x * pw;
+      const yToPx = y => padT + ph - (y / maxY) * ph;
+
+      // 畫負類別分佈 (霧藍)
+      distCtx.beginPath();
+      distCtx.moveTo(xToPx(0), yToPx(0));
+      for (let i = 0; i <= 120; i++) {
+        const x = i / 120;
+        const y = normalPDF(x, s.muNeg, s.sdNeg) * (s.nNeg / (s.nNeg + s.nPos));
+        distCtx.lineTo(xToPx(x), yToPx(y));
+      }
+      distCtx.lineTo(xToPx(1), yToPx(0));
+      distCtx.closePath();
+      distCtx.fillStyle = isDark ? 'rgba(139, 174, 199, 0.32)' : 'rgba(139, 174, 199, 0.45)';
+      distCtx.fill();
+      distCtx.strokeStyle = '#5E829B';
+      distCtx.lineWidth = 2;
+      distCtx.stroke();
+
+      // 畫正類別分佈 (陶土橘)
+      distCtx.beginPath();
+      distCtx.moveTo(xToPx(0), yToPx(0));
+      for (let i = 0; i <= 120; i++) {
+        const x = i / 120;
+        const y = normalPDF(x, s.muPos, s.sdPos) * (s.nPos / (s.nNeg + s.nPos));
+        distCtx.lineTo(xToPx(x), yToPx(y));
+      }
+      distCtx.lineTo(xToPx(1), yToPx(0));
+      distCtx.closePath();
+      distCtx.fillStyle = isDark ? 'rgba(217, 138, 108, 0.32)' : 'rgba(217, 138, 108, 0.42)';
+      distCtx.fill();
+      distCtx.strokeStyle = '#C47354';
+      distCtx.lineWidth = 2;
+      distCtx.stroke();
+
+      // 底部 X 軸與刻度
+      distCtx.strokeStyle = isDark ? '#4A4D52' : '#CFC7BB';
+      distCtx.lineWidth = 1;
+      distCtx.beginPath();
+      distCtx.moveTo(padL, padT + ph);
+      distCtx.lineTo(padL + pw, padT + ph);
+      distCtx.stroke();
+
+      distCtx.fillStyle = isDark ? '#A89F92' : '#8C8071';
+      distCtx.font = '10px "JetBrains Mono", monospace';
+      distCtx.textAlign = 'center';
+      [0, 0.25, 0.5, 0.75, 1].forEach(t => {
+        distCtx.fillText(t.toFixed(2), xToPx(t), h - 8);
+      });
+
+      // 垂直閾值線
+      const tx = xToPx(threshold);
+      distCtx.beginPath();
+      distCtx.setLineDash([5, 4]);
+      distCtx.strokeStyle = '#D98A6C';
+      distCtx.lineWidth = 2.5;
+      distCtx.moveTo(tx, padT);
+      distCtx.lineTo(tx, padT + ph);
+      distCtx.stroke();
+      distCtx.setLineDash([]);
+
+      // 閾值標籤
+      distCtx.fillStyle = '#D98A6C';
+      distCtx.font = 'bold 11px "JetBrains Mono", monospace';
+      distCtx.textAlign = threshold > 0.85 ? 'right' : (threshold < 0.15 ? 'left' : 'center');
+      distCtx.fillText(`T = ${threshold.toFixed(2)}`, tx, padT + 10);
+    }
+
+    function drawROC(curFPR, curTPR) {
+      const w = rocCanvas.clientWidth;
+      const h = rocCanvas.clientHeight;
+      if (w === 0 || h === 0) return;
+      const isDark = document.documentElement.classList.contains('dark');
+      const s = SCENARIOS[currentScenario];
+
+      rocCtx.clearRect(0, 0, w, h);
+      const padL = 38, padR = 16, padT = 14, padB = 30;
+      const pw = w - padL - padR;
+      const ph = h - padT - padB;
+      const xPx = v => padL + v * pw;
+      const yPx = v => padT + ph - v * ph;
+
+      // 格線
+      rocCtx.strokeStyle = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(140,128,113,0.14)';
+      rocCtx.lineWidth = 1;
+      [0, 0.25, 0.5, 0.75, 1].forEach(g => {
+        rocCtx.beginPath(); rocCtx.moveTo(xPx(g), yPx(0)); rocCtx.lineTo(xPx(g), yPx(1)); rocCtx.stroke();
+        rocCtx.beginPath(); rocCtx.moveTo(xPx(0), yPx(g)); rocCtx.lineTo(xPx(1), yPx(g)); rocCtx.stroke();
+      });
+
+      // 計算完整 ROC 曲線與 AUC
+      const pts = [];
+      for (let i = 0; i <= 100; i++) {
+        const th = 1 - i / 100;
+        const fpr = 1 - normalCDF(th, s.muNeg, s.sdNeg);
+        const tpr = 1 - normalCDF(th, s.muPos, s.sdPos);
+        pts.push({ fpr, tpr });
+      }
+      let auc = 0;
+      for (let i = 1; i < pts.length; i++) {
+        auc += (pts[i].fpr - pts[i - 1].fpr) * (pts[i].tpr + pts[i - 1].tpr) * 0.5;
+      }
+      document.getElementById('aucVal').textContent = auc.toFixed(3);
+
+      // AUC 面積填色
+      rocCtx.beginPath();
+      rocCtx.moveTo(xPx(0), yPx(0));
+      pts.forEach(p => rocCtx.lineTo(xPx(p.fpr), yPx(p.tpr)));
+      rocCtx.lineTo(xPx(1), yPx(0));
+      rocCtx.closePath();
+      rocCtx.fillStyle = isDark ? 'rgba(139, 174, 199, 0.22)' : 'rgba(217, 228, 236, 0.75)';
+      rocCtx.fill();
+
+      // 隨機猜測對角虛線
+      rocCtx.beginPath();
+      rocCtx.setLineDash([5, 5]);
+      rocCtx.strokeStyle = isDark ? '#646A73' : '#A89F92';
+      rocCtx.lineWidth = 1.5;
+      rocCtx.moveTo(xPx(0), yPx(0));
+      rocCtx.lineTo(xPx(1), yPx(1));
+      rocCtx.stroke();
+      rocCtx.setLineDash([]);
+
+      // ROC 曲線
+      rocCtx.beginPath();
+      pts.forEach((p, idx) => {
+        if (idx === 0) rocCtx.moveTo(xPx(p.fpr), yPx(p.tpr));
+        else rocCtx.lineTo(xPx(p.fpr), yPx(p.tpr));
+      });
+      rocCtx.strokeStyle = '#5E829B';
+      rocCtx.lineWidth = 2.5;
+      rocCtx.stroke();
+
+      // 座標軸文字
+      rocCtx.fillStyle = isDark ? '#A89F92' : '#8C8071';
+      rocCtx.font = '10px "JetBrains Mono", monospace';
+      rocCtx.textAlign = 'center';
+      [0, 0.5, 1].forEach(t => rocCtx.fillText(t.toFixed(1), xPx(t), h - 10));
+      rocCtx.fillText('FPR (偽正例率)', padL + pw / 2, h - 1);
+      rocCtx.textAlign = 'right';
+      [0, 0.5, 1].forEach(t => rocCtx.fillText(t.toFixed(1), padL - 6, yPx(t) + 3));
+
+      // 目前閾值紅點位置
+      rocCtx.beginPath();
+      rocCtx.arc(xPx(curFPR), yPx(curTPR), 6.5, 0, Math.PI * 2);
+      rocCtx.fillStyle = '#D98A6C';
+      rocCtx.fill();
+      rocCtx.lineWidth = 2.2;
+      rocCtx.strokeStyle = '#FFFFFF';
+      rocCtx.stroke();
+    }
+
+    // ==========================================
+    // 5. 導覽列與教學內容切換
+    // ==========================================
+    function renderNav() {
+      const nav = document.getElementById('metricNav');
+      nav.innerHTML = '';
+      Object.values(METRICS_INFO).forEach(m => {
+        const btn = document.createElement('button');
+        const active = m.id === currentMetric;
+        btn.className = `px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all ${
+          active
+            ? 'bg-[#D98A6C] text-white shadow-sm'
+            : 'text-[#8C8071] dark:text-[#A89F92] hover:bg-[#EBF1F5] dark:hover:bg-[#2D353C]'
+        }`;
+        btn.textContent = m.short;
+        btn.onclick = () => switchMetric(m.id);
+        nav.appendChild(btn);
+      });
+    }
+
+    function highlightPython(code) {
+      let esc = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      esc = esc.replace(/(#.*)/g, '<span class="tok-com">$1</span>');
+      esc = esc.replace(/\b(from|import|print|as)\b/g, '<span class="tok-kw">$1</span>');
+      esc = esc.replace(/('[^']*'|"[^"]*")/g, '<span class="tok-str">$1</span>');
+      return esc;
+    }
+
+    function switchMetric(id) {
+      currentMetric = id;
+      const m = METRICS_INFO[id];
+      renderNav();
+      document.getElementById('detailTitle').textContent = m.title;
+      document.getElementById('detailTheory').innerHTML = m.theory;
+      document.getElementById('detailFormula').textContent = m.formula;
+      document.getElementById('detailAnalogy').textContent = m.analogy;
+      document.getElementById('detailSteps').innerHTML = m.steps
+        .map((s, i) => `<li class="flex gap-2.5"><span class="w-5 h-5 rounded-full bg-[#EBF1F5] dark:bg-[#2A3138] text-[#4A6B82] dark:text-[#9FC0D6] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">${i + 1}</span><span>${s}</span></li>`).join('');
+      document.getElementById('prosList').innerHTML = m.pros
+        .map(t => `<li class="flex gap-2.5"><span class="text-[#4A6B82] dark:text-[#9FC0D6] font-bold shrink-0">•</span><span>${t}</span></li>`).join('');
+      document.getElementById('consList').innerHTML = m.cons
+        .map(t => `<li class="flex gap-2.5"><span class="text-[#C47354] dark:text-[#E6A287] font-bold shrink-0">•</span><span>${t}</span></li>`).join('');
+      document.getElementById('codeBlock').innerHTML = highlightPython(m.code);
+      document.getElementById('copyBtnText').textContent = '一鍵複製';
+    }
+
+    // 互動事件綁定
+    document.getElementById('thresholdSlider').addEventListener('input', e => {
+      threshold = parseFloat(e.target.value);
+      document.getElementById('thresholdVal').textContent = threshold.toFixed(2);
+      manualOverride = false;
+      document.getElementById('manualModeTag').classList.add('hidden');
+      computeCountsFromThreshold();
+      renderAll();
+    });
+
+    ['TP', 'FN', 'FP', 'TN'].forEach(k => {
+      document.getElementById('slider' + k).addEventListener('input', e => {
+        counts[k.toLowerCase()] = parseInt(e.target.value, 10);
+        manualOverride = true;
+        document.getElementById('manualModeTag').classList.remove('hidden');
+        renderAll();
+      });
+    });
+
+    document.querySelectorAll('.scenario-btn').forEach(btn => {
+      btn.onclick = () => applyScenario(btn.dataset.scenario);
+    });
+
+    document.getElementById('copyCodeBtn').onclick = () => {
+      const ta = document.createElement('textarea');
+      ta.value = METRICS_INFO[currentMetric].code;
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try {
+        document.execCommand('copy');
+        document.getElementById('copyBtnText').textContent = '已複製！';
+        setTimeout(() => { document.getElementById('copyBtnText').textContent = '一鍵複製'; }, 1800);
+      } catch (err) { console.error(err); }
+      document.body.removeChild(ta);
+    };
+
+    document.getElementById('themeToggle').onclick = () => {
+      document.documentElement.classList.toggle('dark');
+      renderAll();
+    };
+
+    // 小測驗
+    const answered = {};
+    function renderQuiz() {
+      const container = document.getElementById('quizContainer');
+      container.innerHTML = '';
+      QUIZ.forEach((item, qi) => {
+        const card = document.createElement('div');
+        card.className = 'p-4 rounded-xl bg-[#FAF8F5] dark:bg-[#1D2024] border border-[#E5DFD5] dark:border-[#32363B] space-y-2.5';
+        const qTitle = document.createElement('div');
+        qTitle.className = 'text-sm font-semibold';
+        qTitle.textContent = item.q;
+        card.appendChild(qTitle);
+
+        const optsDiv = document.createElement('div');
+        optsDiv.className = 'grid grid-cols-1 sm:grid-cols-3 gap-2';
+        item.options.forEach((opt, oi) => {
+          const btn = document.createElement('button');
+          btn.className = 'text-left text-xs sm:text-sm px-3 py-2 rounded-lg border border-[#E5DFD5] dark:border-[#3A3E44] bg-white dark:bg-[#23262A] hover:bg-[#EBF1F5] dark:hover:bg-[#2D353C] transition-colors';
+          btn.textContent = opt;
+          btn.onclick = () => {
+            answered[qi] = (oi === item.answer);
+            optsDiv.querySelectorAll('button').forEach((b, bi) => {
+              b.className = 'text-left text-xs sm:text-sm px-3 py-2 rounded-lg border transition-colors ' +
+                (bi === item.answer
+                  ? 'bg-[#EBF1F5] dark:bg-[#2D3A45] border-[#4A6B82] text-[#2F2A26] dark:text-[#EDE9E3] font-semibold'
+                  : bi === oi
+                    ? 'bg-[#FDF2EE] dark:bg-[#3F2B23] border-[#C47354] text-[#C47354]'
+                    : 'bg-white dark:bg-[#23262A] border-[#E5DFD5] dark:border-[#3A3E44] opacity-60');
+            });
+            fb.classList.remove('hidden');
+            fb.textContent = (oi === item.answer ? '✅ 答對了！' : '❌ 再想想看：') + item.explain;
+            const score = Object.values(answered).filter(Boolean).length;
+            document.getElementById('quizScore').textContent = `已答對 ${score} / ${QUIZ.length} 題`;
+          };
+          optsDiv.appendChild(btn);
+        });
+        card.appendChild(optsDiv);
+        const fb = document.createElement('div');
+        fb.className = 'hidden text-xs text-[#5E7080] dark:text-[#9CB0C0] pt-1';
+        card.appendChild(fb);
+        container.appendChild(card);
+      });
+    }
+
+    window.addEventListener('resize', resizeCanvases);
+    window.addEventListener('load', () => {
+      renderQuiz();
+      switchMetric('cm');
+      applyScenario('balanced');
+      resizeCanvases();
+    });
+  </script>
+</body>
+</html>
